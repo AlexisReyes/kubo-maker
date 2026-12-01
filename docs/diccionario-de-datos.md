@@ -1,0 +1,544 @@
+# Kubo Maker
+## Diccionario de datos — PostgreSQL
+
+**Versión:** 0.1  
+**Estado:** Propuesta técnica inicial  
+**Motor:** PostgreSQL  
+**ORM previsto:** Prisma  
+**Identificadores:** UUID  
+**Zona horaria:** UTC para almacenamiento; presentación en zona horaria configurada.
+
+---
+
+## 1. Convenciones generales
+
+### Tipos de datos
+
+| Tipo | Uso |
+|---|---|
+| UUID | Identificadores principales y relaciones |
+| VARCHAR(n) | Textos de longitud limitada |
+| TEXT | Descripciones y observaciones |
+| INTEGER | Cantidades enteras |
+| BOOLEAN | Valores verdadero/falso |
+| NUMERIC(14,4) | Cantidades, pesos y costos |
+| NUMERIC(14,2) | Importes monetarios |
+| TIMESTAMPTZ | Fechas y horas |
+| DATE | Fechas sin hora |
+| JSONB | Parámetros históricos estructurados |
+
+### Campos generales
+
+Las tablas principales incluirán cuando corresponda:
+
+- `id`: UUID, clave primaria.
+- `created_at`: fecha de creación.
+- `updated_at`: fecha de última modificación.
+- `created_by`: usuario responsable.
+- `is_active`: estado lógico para catálogos.
+
+Los registros financieros e históricos no se eliminarán físicamente.
+
+---
+
+## 2. Usuarios y seguridad
+
+### Tabla: roles
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| name | VARCHAR(50) | UNIQUE, NOT NULL |
+| description | TEXT | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+Roles iniciales: Administrador, Ventas y Producción.
+
+### Tabla: users
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| role_id | UUID | FK roles |
+| name | VARCHAR(150) | NOT NULL |
+| email | VARCHAR(255) | UNIQUE, NOT NULL |
+| password_hash | TEXT | NOT NULL |
+| active | BOOLEAN | DEFAULT TRUE |
+| failed_attempts | INTEGER | DEFAULT 0 |
+| locked_until | TIMESTAMPTZ | NULL |
+| last_login_at | TIMESTAMPTZ | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+### Tabla: audit_logs
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| user_id | UUID | FK users |
+| action | VARCHAR(100) | NOT NULL |
+| entity_type | VARCHAR(100) | NOT NULL |
+| entity_id | UUID | NOT NULL |
+| previous_data | JSONB | NULL |
+| new_data | JSONB | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+---
+
+## 3. Catálogo
+
+### Tabla: categories
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| name | VARCHAR(100) | NOT NULL |
+| description | TEXT | NULL |
+| is_active | BOOLEAN | DEFAULT TRUE |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+### Tabla: products
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| category_id | UUID | FK categories |
+| name | VARCHAR(200) | NOT NULL |
+| description | TEXT | NULL |
+| sku | VARCHAR(100) | UNIQUE |
+| sale_price | NUMERIC(14,2) | NOT NULL |
+| product_type | VARCHAR(30) | NOT NULL |
+| is_active | BOOLEAN | DEFAULT TRUE |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+`product_type`: STANDARD o CUSTOM.
+
+### Tabla: product_variants
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| product_id | UUID | FK products |
+| name | VARCHAR(150) | NOT NULL |
+| sku | VARCHAR(100) | UNIQUE |
+| sale_price | NUMERIC(14,2) | NULL |
+| is_active | BOOLEAN | DEFAULT TRUE |
+
+La variante puede tener precio propio. Si no tiene precio independiente, utilizará el precio del producto.
+
+### Tabla: product_images
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| product_id | UUID | FK products |
+| variant_id | UUID | FK product_variants, NULL |
+| storage_key | TEXT | NOT NULL |
+| filename | VARCHAR(255) | NOT NULL |
+| sort_order | INTEGER | DEFAULT 0 |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+Las fotografías se almacenarán fuera de PostgreSQL; la base de datos conservará sus referencias.
+
+---
+
+## 4. Clientes
+
+### Tabla: customers
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| name | VARCHAR(200) | NOT NULL |
+| phone | VARCHAR(30) | NULL |
+| email | VARCHAR(255) | NULL |
+| notes | TEXT | NULL |
+| is_active | BOOLEAN | DEFAULT TRUE |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+La dirección de entrega se conservará como fotografía histórica dentro del pedido, sin necesidad de implementar múltiples direcciones de cliente.
+
+---
+
+## 5. Inventario de materias primas
+
+### Tabla: materials
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| name | VARCHAR(150) | NOT NULL |
+| material_type | VARCHAR(50) | NOT NULL |
+| brand | VARCHAR(100) | NULL |
+| color | VARCHAR(100) | NULL |
+| waste_percentage | NUMERIC(7,4) | NULL |
+| is_active | BOOLEAN | DEFAULT TRUE |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+### Tabla: material_lots
+
+Representa cada bobina o lote individual.
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| material_id | UUID | FK materials |
+| lot_code | VARCHAR(100) | NULL |
+| initial_weight_g | NUMERIC(14,4) | NOT NULL |
+| remaining_weight_g | NUMERIC(14,4) | NOT NULL |
+| purchase_cost | NUMERIC(14,2) | NOT NULL |
+| received_at | TIMESTAMPTZ | NOT NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+### Tabla: inventory_movements
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| material_id | UUID | FK materials |
+| material_lot_id | UUID | FK material_lots |
+| movement_type | VARCHAR(30) | NOT NULL |
+| quantity_g | NUMERIC(14,4) | NOT NULL |
+| reference_type | VARCHAR(50) | NULL |
+| reference_id | UUID | NULL |
+| user_id | UUID | FK users |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| notes | TEXT | NULL |
+
+Tipos iniciales: PURCHASE, CONSUMPTION y ADJUSTMENT.
+
+Los movimientos deberán ser transaccionales e inmutables. Las correcciones se registrarán mediante movimientos compensatorios.
+
+---
+
+## 6. Costos y precios
+
+### Tabla: printers
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| name | VARCHAR(100) | NOT NULL |
+| model | VARCHAR(100) | NULL |
+| power_kw | NUMERIC(10,4) | NOT NULL |
+| acquisition_cost | NUMERIC(14,2) | NULL |
+| residual_value | NUMERIC(14,2) | NULL |
+| useful_life_hours | NUMERIC(14,2) | NULL |
+| maintenance_cost_per_hour | NUMERIC(14,4) | NULL |
+| is_active | BOOLEAN | DEFAULT TRUE |
+
+### Tabla: cost_settings
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| electricity_price_kwh | NUMERIC(14,4) | NOT NULL |
+| labor_rate_hour | NUMERIC(14,4) | NOT NULL |
+| global_waste_percentage | NUMERIC(7,4) | NOT NULL |
+| default_margin | NUMERIC(7,4) | NOT NULL |
+| rounding_mode | VARCHAR(20) | NOT NULL |
+| effective_from | TIMESTAMPTZ | NOT NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+Cada modificación generará una nueva configuración vigente. No se sobrescribirán los parámetros históricos.
+
+### Tabla: cost_calculations
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| product_id | UUID | FK products, NULL |
+| variant_id | UUID | FK product_variants, NULL |
+| quote_item_id | UUID | FK quote_items, NULL |
+| printer_id | UUID | FK printers, NULL |
+| settings_snapshot | JSONB | NOT NULL |
+| material_cost | NUMERIC(14,2) | NOT NULL |
+| electricity_cost | NUMERIC(14,2) | NOT NULL |
+| maintenance_cost | NUMERIC(14,2) | NOT NULL |
+| depreciation_cost | NUMERIC(14,2) | NOT NULL |
+| labor_cost | NUMERIC(14,2) | NOT NULL |
+| additional_cost | NUMERIC(14,2) | NOT NULL |
+| total_cost | NUMERIC(14,2) | NOT NULL |
+| margin_percentage | NUMERIC(7,4) | NOT NULL |
+| suggested_price | NUMERIC(14,2) | NOT NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+El cálculo conservará los parámetros y resultados utilizados, incluyendo los costos unitarios FIFO de materiales.
+
+### Tabla: cost_additional_items
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| cost_calculation_id | UUID | FK cost_calculations |
+| description | VARCHAR(200) | NOT NULL |
+| amount | NUMERIC(14,2) | NOT NULL |
+
+---
+
+## 7. Cotizaciones y pedidos
+
+### Tabla: quotes
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| folio | VARCHAR(50) | UNIQUE, NOT NULL |
+| customer_id | UUID | FK customers |
+| user_id | UUID | FK users |
+| status | VARCHAR(30) | NOT NULL |
+| subtotal | NUMERIC(14,2) | NOT NULL |
+| discount_amount | NUMERIC(14,2) | DEFAULT 0 |
+| total | NUMERIC(14,2) | NOT NULL |
+| valid_until | DATE | NULL |
+| notes | TEXT | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+### Tabla: quote_items
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| quote_id | UUID | FK quotes |
+| product_id | UUID | FK products, NULL |
+| variant_id | UUID | FK product_variants, NULL |
+| description | TEXT | NOT NULL |
+| quantity | NUMERIC(14,4) | NOT NULL |
+| unit_price | NUMERIC(14,2) | NOT NULL |
+| line_total | NUMERIC(14,2) | NOT NULL |
+| is_custom | BOOLEAN | DEFAULT FALSE |
+
+### Tabla: orders
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| folio | VARCHAR(50) | UNIQUE, NOT NULL |
+| customer_id | UUID | FK customers |
+| quote_id | UUID | FK quotes, NULL |
+| status | VARCHAR(30) | NOT NULL |
+| subtotal | NUMERIC(14,2) | NOT NULL |
+| discount_amount | NUMERIC(14,2) | DEFAULT 0 |
+| total | NUMERIC(14,2) | NOT NULL |
+| delivery_name | VARCHAR(200) | NULL |
+| delivery_phone | VARCHAR(30) | NULL |
+| delivery_address | JSONB | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+### Tabla: order_items
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| order_id | UUID | FK orders |
+| product_id | UUID | FK products, NULL |
+| variant_id | UUID | FK product_variants, NULL |
+| description_snapshot | TEXT | NOT NULL |
+| sku_snapshot | VARCHAR(100) | NULL |
+| quantity | NUMERIC(14,4) | NOT NULL |
+| unit_price | NUMERIC(14,2) | NOT NULL |
+| line_total | NUMERIC(14,2) | NOT NULL |
+
+Los detalles del pedido conservarán una fotografía de la información comercial para no depender de cambios posteriores en el catálogo.
+
+---
+
+## 8. Pagos
+
+### Tabla: payments
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| order_id | UUID | FK orders |
+| user_id | UUID | FK users |
+| payment_method | VARCHAR(30) | NOT NULL |
+| amount | NUMERIC(14,2) | NOT NULL |
+| paid_at | TIMESTAMPTZ | NOT NULL |
+| reference | VARCHAR(150) | NULL |
+| notes | TEXT | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+Métodos: CASH, BANK_TRANSFER y CARD.
+
+Los pagos serán registros independientes. El saldo del pedido se calculará a partir del total y los pagos aplicables, sin depender de un saldo capturado manualmente.
+
+---
+
+## 9. Producción
+
+### Tabla: production_orders
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| folio | VARCHAR(50) | UNIQUE, NOT NULL |
+| order_id | UUID | FK orders |
+| status | VARCHAR(30) | NOT NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| closed_at | TIMESTAMPTZ | NULL |
+| closed_by | UUID | FK users, NULL |
+
+### Tabla: production_jobs
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| production_order_id | UUID | FK production_orders |
+| order_item_id | UUID | FK order_items |
+| printer_id | UUID | FK printers |
+| status | VARCHAR(30) | NOT NULL |
+| estimated_hours | NUMERIC(10,2) | NULL |
+| actual_hours | NUMERIC(10,2) | NULL |
+| started_at | TIMESTAMPTZ | NULL |
+| finished_at | TIMESTAMPTZ | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+### Tabla: production_job_events
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| production_job_id | UUID | FK production_jobs |
+| previous_status | VARCHAR(30) | NULL |
+| new_status | VARCHAR(30) | NOT NULL |
+| user_id | UUID | FK users |
+| occurred_at | TIMESTAMPTZ | NOT NULL |
+| notes | TEXT | NULL |
+
+### Tabla: material_consumptions
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| production_job_id | UUID | FK production_jobs |
+| material_lot_id | UUID | FK material_lots |
+| quantity_g | NUMERIC(14,4) | NOT NULL |
+| unit_cost_snapshot | NUMERIC(14,4) | NOT NULL |
+| total_cost_snapshot | NUMERIC(14,2) | NOT NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+### Tabla: quality_checks
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| production_job_id | UUID | FK production_jobs |
+| user_id | UUID | FK users |
+| result | VARCHAR(20) | NOT NULL |
+| observations | TEXT | NULL |
+| checked_at | TIMESTAMPTZ | NOT NULL |
+
+Resultados: APPROVED y REJECTED.
+
+### Tabla: printer_maintenance
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| printer_id | UUID | FK printers |
+| maintenance_type | VARCHAR(30) | NOT NULL |
+| description | TEXT | NOT NULL |
+| cost | NUMERIC(14,2) | NOT NULL |
+| downtime_hours | NUMERIC(10,2) | NULL |
+| responsible_user_id | UUID | FK users |
+| performed_at | TIMESTAMPTZ | NOT NULL |
+
+---
+
+## 10. Inventario de productos terminados
+
+**Propuesta pendiente de confirmación funcional independiente.**
+
+### Tabla: finished_inventory_movements
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| product_id | UUID | FK products |
+| variant_id | UUID | FK product_variants, NULL |
+| movement_type | VARCHAR(30) | NOT NULL |
+| quantity | NUMERIC(14,4) | NOT NULL |
+| reference_type | VARCHAR(50) | NULL |
+| reference_id | UUID | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+La existencia disponible se calculará mediante los movimientos registrados.
+
+---
+
+## 11. Entregas
+
+### Tabla: deliveries
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| order_id | UUID | FK orders |
+| delivery_type | VARCHAR(30) | NOT NULL |
+| status | VARCHAR(30) | NOT NULL |
+| responsible_user_id | UUID | FK users |
+| delivered_at | TIMESTAMPTZ | NULL |
+| notes | TEXT | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+La entrega deberá conservar la relación con el pedido y los productos correspondientes.
+
+---
+
+## 12. Índices recomendados
+
+Crear índices para:
+
+- `users.email`
+- `products.sku`
+- `product_variants.sku`
+- `quotes.folio`
+- `orders.folio`
+- `orders.customer_id`
+- `orders.status`
+- `payments.order_id`
+- `material_lots.material_id`
+- `material_lots.received_at`
+- `inventory_movements.material_id`
+- `production_jobs.status`
+- `production_orders.order_id`
+- `production_job_events.production_job_id`
+- `cost_calculations.created_at`
+
+---
+
+## 13. Restricciones e integridad
+
+1. No permitir cantidades negativas de inventario.
+2. No permitir consumos superiores a las existencias disponibles.
+3. No permitir importes negativos en pagos.
+4. No permitir que el margen objetivo sea igual o superior al 100%.
+5. No permitir que el peso restante de una bobina supere su peso inicial.
+6. No permitir borrar físicamente movimientos de inventario o pagos.
+7. Utilizar transacciones para descontar materiales y registrar sus movimientos.
+8. Validar que un trabajo esté terminado y aprobado antes de ingresar el producto a inventario terminado.
+9. Mantener snapshots de precios, costos y descripciones comerciales.
+10. Utilizar restricciones UNIQUE para folios y SKU cuando corresponda.
+
+---
+
+## 14. Aspectos pendientes de definición técnica
+
+- Confirmación independiente del inventario de productos terminados.
+- Venta directa sin cotización previa.
+- Política de pedidos y trabajos cancelados en el MVP.
+- Tratamiento de descuentos y su distribución entre partidas.
+- Estrategia de almacenamiento de fotografías y PDFs.
+- Configuración de zona horaria del negocio.
+- Política de numeración de folios.
+
+
+
+## Observaciones técnicas importantes
+Antes de generar el esquema definitivo de Prisma, hay tres decisiones de diseño que recomiendo mantener:
+- FIFO transaccional: la asignación de lotes debe ocurrir dentro de una transacción para evitar que dos trabajos consuman simultáneamente la misma existencia.
+- Snapshots históricos: una cotización o pedido debe conservar sus precios y descripciones originales, independientemente de los cambios en el catálogo.
+- Costos separados: electricidad, mantenimiento y depreciación deben calcularse una sola vez dentro del costo de fabricación.

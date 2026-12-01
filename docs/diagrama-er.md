@@ -1,0 +1,325 @@
+La propuesta utilizará una estructura relacional normalizada, evitando duplicar información y conservando el historial de operaciones.
+1. Arquitectura de datos propuesta
+Dividiremos la base de datos en 10 áreas funcionales:
+Área	Responsabilidad
+Usuarios	Usuarios, roles y permisos
+Catálogo	Productos, categorías y variantes
+Clientes	Información y direcciones
+Inventario	Materiales, bobinas y movimientos
+Costos	Parámetros, cálculos e históricos
+Comercial	Cotizaciones, pedidos y detalles
+Pagos	Registro de pagos y métodos
+Producción	Impresoras, órdenes y trabajos
+Calidad	Inspecciones y resultados
+Entregas	Entregas y productos entregados
+
+2. Diagrama entidad-relación
+El siguiente diagrama representa la estructura principal propuesta. Es un modelo conceptual inicial; posteriormente definiremos campos, tipos de datos, índices y restricciones.
+
+
+erDiagram
+    USERS ||--o{ QUOTES : creates
+    USERS ||--o{ PAYMENTS : registers
+    USERS ||--o{ PRODUCTION_JOBS : operates
+    USERS ||--o{ QUALITY_CHECKS : inspects
+
+    ROLES ||--o{ USERS : assigns
+
+    CUSTOMERS ||--o{ QUOTES : requests
+    CUSTOMERS ||--o{ ORDERS : owns
+
+    CATEGORIES ||--o{ PRODUCTS : groups
+    PRODUCTS ||--o{ VARIANTS : has
+    PRODUCTS ||--o{ PRODUCT_IMAGES : contains
+
+    QUOTES ||--o{ QUOTE_ITEMS : contains
+    QUOTE_ITEMS ||--o| PRODUCTS : references
+    QUOTES ||--o| ORDERS : converts
+    ORDERS ||--o{ ORDER_ITEMS : contains
+
+    PRODUCTS ||--o{ ORDER_ITEMS : references
+    VARIANTS ||--o{ ORDER_ITEMS : specifies
+
+    ORDERS ||--o{ PAYMENTS : receives
+    ORDERS ||--o{ PRODUCTION_ORDERS : generates
+
+    MATERIALS ||--o{ MATERIAL_LOTS : has
+    MATERIALS ||--o{ INVENTORY_MOVEMENTS : records
+    MATERIAL_LOTS ||--o{ INVENTORY_MOVEMENTS : tracks
+
+    PRINTERS ||--o{ PRODUCTION_JOBS : assigned
+    PRODUCTION_ORDERS ||--o{ PRODUCTION_JOBS : contains
+    ORDER_ITEMS ||--o{ PRODUCTION_JOBS : produces
+
+    PRODUCTION_JOBS ||--o{ MATERIAL_CONSUMPTIONS : consumes
+    MATERIAL_LOTS ||--o{ MATERIAL_CONSUMPTIONS : supplies
+
+    PRODUCTION_JOBS ||--o{ QUALITY_CHECKS : inspected
+    PRODUCTS ||--o{ FINISHED_INVENTORY : stocked
+
+    ORDERS ||--o{ DELIVERIES : delivered
+    DELIVERIES ||--o{ DELIVERY_ITEMS : contains
+    FINISHED_INVENTORY ||--o{ DELIVERY_ITEMS : supplies
+
+    PRODUCTS ||--o{ COST_CALCULATIONS : costs
+    VARIANTS ||--o{ COST_CALCULATIONS : costs
+    QUOTE_ITEMS ||--o{ COST_CALCULATIONS : snapshots
+
+    ROLES {
+        uuid id PK
+        string name
+    }
+
+    USERS {
+        uuid id PK
+        uuid role_id FK
+        string email
+        string password_hash
+        boolean active
+    }
+
+    CUSTOMERS {
+        uuid id PK
+        string name
+        string phone
+        string email
+    }
+
+    CATEGORIES {
+        uuid id PK
+        string name
+    }
+
+    PRODUCTS {
+        uuid id PK
+        uuid category_id FK
+        string name
+        string sku
+        decimal sale_price
+        boolean active
+    }
+
+    VARIANTS {
+        uuid id PK
+        uuid product_id FK
+        string sku
+        string name
+        decimal sale_price
+    }
+
+    MATERIALS {
+        uuid id PK
+        string name
+        string type
+        decimal waste_percentage
+    }
+
+    MATERIAL_LOTS {
+        uuid id PK
+        uuid material_id FK
+        decimal initial_weight
+        decimal remaining_weight
+        decimal purchase_cost
+        datetime received_at
+    }
+
+    INVENTORY_MOVEMENTS {
+        uuid id PK
+        uuid material_id FK
+        uuid lot_id FK
+        string movement_type
+        decimal quantity
+        datetime created_at
+    }
+
+    QUOTES {
+        uuid id PK
+        uuid customer_id FK
+        uuid user_id FK
+        string status
+        decimal total
+        datetime valid_until
+    }
+
+    QUOTE_ITEMS {
+        uuid id PK
+        uuid quote_id FK
+        uuid product_id FK
+        string description
+        decimal quantity
+        decimal unit_price
+    }
+
+    ORDERS {
+        uuid id PK
+        uuid customer_id FK
+        uuid quote_id FK
+        string status
+        decimal total
+        decimal balance
+    }
+
+    ORDER_ITEMS {
+        uuid id PK
+        uuid order_id FK
+        uuid product_id FK
+        uuid variant_id FK
+        decimal quantity
+        decimal unit_price
+    }
+
+    PAYMENTS {
+        uuid id PK
+        uuid order_id FK
+        uuid user_id FK
+        string method
+        decimal amount
+        datetime paid_at
+    }
+
+    PRINTERS {
+        uuid id PK
+        string name
+        decimal power_kw
+        boolean active
+    }
+
+    PRODUCTION_ORDERS {
+        uuid id PK
+        uuid order_id FK
+        string status
+        datetime created_at
+    }
+
+    PRODUCTION_JOBS {
+        uuid id PK
+        uuid production_order_id FK
+        uuid order_item_id FK
+        uuid printer_id FK
+        string status
+        decimal estimated_hours
+        decimal actual_hours
+    }
+
+    MATERIAL_CONSUMPTIONS {
+        uuid id PK
+        uuid production_job_id FK
+        uuid material_lot_id FK
+        decimal grams
+        decimal unit_cost_snapshot
+    }
+
+    QUALITY_CHECKS {
+        uuid id PK
+        uuid production_job_id FK
+        uuid user_id FK
+        string result
+        string observations
+    }
+
+    COST_CALCULATIONS {
+        uuid id PK
+        uuid product_id FK
+        uuid variant_id FK
+        uuid quote_item_id FK
+        decimal material_cost
+        decimal machine_cost
+        decimal labor_cost
+        decimal total_cost
+        decimal suggested_price
+    }
+
+    FINISHED_INVENTORY {
+        uuid id PK
+        uuid product_id FK
+        decimal quantity
+        datetime created_at
+    }
+
+    DELIVERIES {
+        uuid id PK
+        uuid order_id FK
+        string status
+        datetime delivered_at
+    }
+
+    DELIVERY_ITEMS {
+        uuid id PK
+        uuid delivery_id FK
+        uuid finished_inventory_id FK
+        decimal quantity
+    }
+
+
+
+
+3. Reglas importantes del diseño
+Estas reglas son especialmente importantes para evitar problemas contables y operativos.
+A. Inventario FIFO
+Cada bobina será un lote independiente.
+
+Ejemplo:
+Bobina	Cantidad inicial	Costo
+PLA blanco 01	1,000 g	$300
+PLA blanco 02	1,000 g	$350
+PLA blanco 03	1,000 g	$320
+
+Al consumir material, el sistema utilizará primero el lote más antiguo con existencia disponible.
+
+Los movimientos de inventario serán históricos y no deberán eliminarse físicamente.
+B. Costos históricos
+Cada cálculo de costos conservará una fotografía de:
+- Precio de los materiales.
+- Tarifa eléctrica.
+- Potencia de la impresora.
+- Tiempo estimado.
+- Mantenimiento.
+- Depreciación.
+- Mano de obra.
+- Desperdicio.
+- Margen aplicado.
+- Precio sugerido.
+Esto permitirá consultar cotizaciones antiguas sin que cambien sus importes cuando se actualicen los parámetros.
+C. Pedidos y producción
+La relación será:
+Pedido
+
+Orden de fabricación
+
+Trabajos de impresión
+
+Control de calidad
+
+Inventario de productos terminados
+
+Entrega
+
+
+D. Seguridad e integridad
+Recomiendo implementar desde el inicio:
+- UUID como identificador principal.
+- Claves foráneas y restricciones de integridad.
+- Transacciones para operaciones de inventario y pagos.
+- Campos created_at y updated_at.
+- Registro de usuario responsable en operaciones críticas.
+- Eliminación lógica para catálogos cuando corresponda.
+- Prohibición de modificar movimientos históricos de inventario y pagos.
+4. Decisiones técnicas que recomiendo
+Componente	Tecnología
+Base de datos	PostgreSQL
+ORM	Prisma
+Backend	NestJS
+Frontend	Next.js + React
+Lenguaje	TypeScript
+Almacenamiento	S3 compatible
+Autenticación	Sesiones seguras
+Infraestructura	Docker
+
+5. Aspectos pendientes de cerrar en el modelo
+Hay cuatro aspectos que no debemos asumir como decisiones aprobadas todavía:
+1. Inventario terminado: su inclusión fue propuesta, pero no recibimos una aprobación explícita de la pregunta 243.
+2. Ventas directas: falta definir si se podrán registrar ventas sin cotización previa.
+3. Direcciones de entrega: debemos definir cómo guardar la dirección histórica del pedido.
+4. Historial de estados: debemos asegurar que cotizaciones, pedidos, pagos y trabajos de producción tengan trazabilidad suficiente.
+
+
