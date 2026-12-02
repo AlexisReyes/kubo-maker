@@ -1,0 +1,73 @@
+# Roadmap del MVP de Kubo Maker
+
+**Estado:** T1 pasó sus checks; sus cambios se están dividiendo en commits menores tras detenerse la revisión RDD por presupuesto de contexto; la primera fase aún no está entregada.
+
+**Criterio de orden:** dependencias y orden recomendado en `docs/arquitectura-tecnica.md`, sección 11.
+
+**Fuente de requisitos:** `docs/base.md`; el diccionario de datos guía el modelo físico y el ER se considera conceptual.
+
+## Objetivo
+
+Entregar el MVP por fases verificables, manteniendo juntos el código, las pruebas y la documentación de cada funcionalidad. Esta hoja se actualizará cuando una fase cambie de estado; una fase solo se marcará como entregada cuando sus criterios de aceptación y verificaciones se hayan observado.
+
+## Primera entrega propuesta: Fundación técnica
+
+La primera entrega establece una base ejecutable para construir el resto del MVP, sin iniciar aún los módulos comerciales.
+
+### Alcance
+
+- Monorepo y servicios locales según la arquitectura propuesta: web, API, paquetes compartidos, base de datos y Docker Compose.
+- PostgreSQL, Prisma, migraciones y datos iniciales para los roles Administrador, Ventas y Producción.
+- Inicio de sesión, administración de usuarios, roles y autorización por permisos.
+- Bloqueo tras cinco intentos fallidos durante 15 minutos, expiración por 30 minutos de inactividad y longitud mínima de contraseña de 10 caracteres.
+- Flujo de recuperación de contraseña probado localmente con un adaptador simulado. La integración y el envío real requieren seleccionar un proveedor y autorización explícita; RF-008 no se considera completamente entregado hasta entonces.
+- Registro de auditoría para operaciones relevantes.
+- Shell web responsive e instalable como PWA.
+- Pruebas automatizadas de autenticación, bloqueo, expiración, permisos y auditoría.
+
+### Criterios de aceptación
+
+- `docker compose up -d db` inicia PostgreSQL local; web y API pueden iniciarse en el host con los scripts npm. Migraciones y seed pueden ejecutarse de forma repetible.
+- Una cuenta Administrador puede iniciar sesión y administrar usuarios; los otros roles no pueden acceder a esa administración.
+- Se aplican y verifican el bloqueo, la expiración por inactividad y la política de longitud de contraseña.
+- Las operaciones administrativas y de autenticación definidas como auditables persisten sus eventos sin almacenar contraseñas ni tokens en claro.
+- El flujo de recuperación queda probado con un proveedor simulado. RF-008 y la fase no se marcan como completamente entregados hasta que se seleccione y autorice un proveedor real y se verifique su entrega.
+- Las pruebas de la fase pasan y la interfaz ofrece el shell responsive/PWA previsto.
+
+### Fuera de esta entrega
+
+Catálogo, clientes, inventario, costos, cotizaciones, pedidos, pagos, producción, control de calidad, productos terminados y entregas. Estos módulos permanecen en el roadmap, no se consideran implementados por la fundación.
+
+## Orden y estado del roadmap
+
+Los criterios son límites de aceptación de cada fase; las pruebas automatizadas y la actualización de esta hoja acompañan cada entrega.
+
+| Orden | Fase | Requerimientos principales | Criterio de aceptación resumido | Estado |
+|---:|---|---|---|---|
+| 1 | Fundación técnica, autenticación, usuarios y permisos | RF-001–RF-009; RNF-001–RNF-004 | Aplicación ejecutable localmente; login, usuarios, autorización, recuperación, auditoría y pruebas de seguridad básicas verificadas. | T1 verificado; commits menores en preparación; fase no entregada |
+| 2 | Catálogo y clientes | RF-010–RF-024 | Categorías, productos, variantes/SKU, fotografías, clientes y consulta de historial funcionan mediante sus flujos principales. | Pendiente |
+| 3 | Inventario y costos | RF-025–RF-054 | Lotes y movimientos de material, consumo FIFO, impresoras, configuración de costos versionada y cálculos/snapshots reproducibles. | Pendiente |
+| 4 | Cotizaciones, pedidos y pagos | RF-055–RF-080 | Cotizaciones y PDF, conversión a pedido, descuentos, pagos manuales y saldo derivado de pagos funcionan de extremo a extremo. | Pendiente |
+| 5 | Producción y calidad | RF-081–RF-099 | Trabajos de producción, impresora, historial de estados/tiempos y aprobación o rechazo de calidad quedan trazables. | Pendiente |
+| 6 | Productos terminados y entregas | RF-100–RF-110 | Existencias terminadas y entregas se registran con sus artículos, movimientos e historial; el flujo impide entregar cantidades no disponibles. | Pendiente; confirmar resolución del inventario terminado |
+| 7 | Endurecimiento y lanzamiento | RNF-005–RNF-014 y flujos críticos | Pruebas integrales, seguridad, respaldos y despliegue documentados y verificados. | Pendiente |
+
+**Regla de avance:** “En curso” requiere una tarea iniciada; “Entregada” requiere evidencia de aceptación y verificaciones de todos los requisitos de la fase. Si queda una integración pendiente —como el envío real de RF-008— se reporta como parcial, no como entregada.
+
+## Hallazgos que deben reconciliarse
+
+| Tema | Diferencia encontrada | Tratamiento propuesto |
+|---|---|---|
+| Permisos | Los requerimientos piden permisos diferenciados, pero el ER y el diccionario solo modelan roles. | Definir el catálogo y la asignación de permisos en el diseño de la fase 1. |
+| Saldo de pedido | El ER almacena `ORDERS.balance`; el diccionario prohíbe editarlo y lo deriva de pagos. | Usar saldo derivado en la fase de pedidos y actualizar el ER. |
+| Costos | El ER resume costos; el diccionario incluye componentes y snapshots adicionales. | Reconciliar el diagrama con el diccionario antes de implementar costos. |
+| Inventario terminado y entregas | La base incluye RF-100–104; el ER y el diccionario difieren entre existencias y movimientos, y faltan artículos de entrega en el diccionario. | Mantener la fase 6 en el roadmap; aprobar un modelo físico coherente antes de implementarla. |
+| Márgenes y descuentos | Hay reglas requeridas sin campos suficientes para representar overrides y alcance/detalle de descuentos. | Completar el modelo en las fases de costos y pedidos, respectivamente. |
+| Auditoría | Existe `audit_logs`, pero falta el endpoint correspondiente en la arquitectura. | Definir acceso y responsabilidades de auditoría durante la fase 1. |
+| Autenticación | La base dice “usuario y contraseña”; arquitectura y diccionario utilizan email. No se modela la expiración de sesión. | La propuesta interpreta “usuario” como email y exige definir la estrategia de sesión en el diseño. |
+| Decisiones abiertas | Siguen pendientes proveedor de correo, folios, distribución de descuentos, almacenamiento de fotos/PDF y zona horaria. | Resolver cada decisión antes de la fase que la necesita; no asumir proveedores externos. |
+| Estado de otros requisitos | La entrega directa, el alcance de mantenimiento de impresoras y la dirección de entrega aparecen con estados distintos entre documentos. | Aclarar y sincronizar los documentos antes de las fases afectadas. |
+
+## Aprobación requerida
+
+El alcance, el diseño y el plan fueron aprobados. T1 pasó sus verificaciones locales, pero el candidato completo excedió el presupuesto nativo de revisión y no obtuvo autoridad. La historia local se está reconstruyendo en commits menores, sin publicar ni descartar archivos. El scaffold aún no implementa autenticación ni módulos de negocio. La fase 1 sigue en curso y no se marca como entregada hasta satisfacer todos sus criterios, incluido el envío real autorizado para RF-008.
