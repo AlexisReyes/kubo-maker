@@ -1,6 +1,6 @@
 # Roadmap del MVP de Kubo Maker
 
-**Estado:** T1 pasó sus checks; sus cambios se están dividiendo en commits menores tras detenerse la revisión RDD por presupuesto de contexto; la primera fase aún no está entregada.
+**Estado:** T1 pasó sus checks; el commit de dependencias sigue bloqueado por el presupuesto RDD y espera un split adicional autorizado; la primera fase aún no está entregada.
 
 **Criterio de orden:** dependencias y orden recomendado en `docs/arquitectura-tecnica.md`, sección 11.
 
@@ -44,7 +44,7 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 
 | Orden | Fase | Requerimientos principales | Criterio de aceptación resumido | Estado |
 |---:|---|---|---|---|
-| 1 | Fundación técnica, autenticación, usuarios y permisos | RF-001–RF-009; RNF-001–RNF-004 | Aplicación ejecutable localmente; login, usuarios, autorización, recuperación, auditoría y pruebas de seguridad básicas verificadas. | T1 verificado; commits menores en preparación; fase no entregada |
+| 1 | Fundación técnica, autenticación, usuarios y permisos | RF-001–RF-009; RNF-001–RNF-004 | Aplicación ejecutable localmente; login, usuarios, autorización, recuperación, auditoría y pruebas de seguridad básicas verificadas. | Checks T1 pasan; C1 RDD bloqueado; split pendiente; fase no entregada |
 | 2 | Catálogo y clientes | RF-010–RF-024 | Categorías, productos, variantes/SKU, fotografías, clientes y consulta de historial funcionan mediante sus flujos principales. | Pendiente |
 | 3 | Inventario y costos | RF-025–RF-054 | Lotes y movimientos de material, consumo FIFO, impresoras, configuración de costos versionada y cálculos/snapshots reproducibles. | Pendiente |
 | 4 | Cotizaciones, pedidos y pagos | RF-055–RF-080 | Cotizaciones y PDF, conversión a pedido, descuentos, pagos manuales y saldo derivado de pagos funcionan de extremo a extremo. | Pendiente |
@@ -70,4 +70,4 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 
 ## Aprobación requerida
 
-El alcance, el diseño y el plan fueron aprobados. T1 pasó sus verificaciones locales, pero el candidato completo excedió el presupuesto nativo de revisión y no obtuvo autoridad. La historia local se está reconstruyendo en commits menores, sin publicar ni descartar archivos. El scaffold aún no implementa autenticación ni módulos de negocio. La fase 1 sigue en curso y no se marca como entregada hasta satisfacer todos sus criterios, incluido el envío real autorizado para RF-008.
+El alcance, el diseño y el plan fueron aprobados. Los documentos iniciales quedaron en `21ea3a8` y la evaluación RDD los clasificó como pasivos. Los checks de T1 pasan; el commit de dependencias `ce2fde6` excedió el presupuesto nativo incluso con una lente. Se redujo la configuración de lint y el lockfile local; para separar aún más el candidato hace falta una nueva reescritura local de historia. El scaffold aún no implementa autenticación ni módulos de negocio, y la fase 1 sigue sin entregarse.
