@@ -1,0 +1,12 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.next/
+**/.next/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.npmrc
