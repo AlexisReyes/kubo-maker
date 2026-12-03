@@ -26,6 +26,7 @@ export type PublicVariant = {
   name: string;
   sku: string;
   salePrice: string | null;
+  suggestedPrice: string | null;
   effectiveSalePrice: string;
   isActive: boolean;
   createdAt: string;
@@ -42,6 +43,7 @@ export type PublicProduct = {
   characteristics: string | null;
   sku: string;
   salePrice: string;
+  suggestedPrice: string | null;
   productType: string;
   isActive: boolean;
   createdAt: string;
@@ -88,6 +90,7 @@ export function presentVariant(
     name: variant.name,
     sku: variant.sku,
     salePrice,
+    suggestedPrice: variant.suggestedPrice === null ? null : money(variant.suggestedPrice),
     effectiveSalePrice: salePrice ?? money(productSalePrice),
     isActive: variant.isActive,
     createdAt: variant.createdAt.toISOString(),
@@ -113,6 +116,7 @@ export function presentProduct(
     characteristics: product.characteristics,
     sku: product.sku,
     salePrice: money(product.salePrice),
+    suggestedPrice: product.suggestedPrice === null ? null : money(product.suggestedPrice),
     productType: product.productType,
     isActive: product.isActive,
     createdAt: product.createdAt.toISOString(),
