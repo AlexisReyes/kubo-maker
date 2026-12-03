@@ -62,7 +62,8 @@ Roles iniciales: Administrador, Ventas y Producción.
 | role_id | UUID | FK roles |
 | name | VARCHAR(150) | NOT NULL |
 | email | VARCHAR(255) | UNIQUE, NOT NULL |
-| password_hash | TEXT | NOT NULL |
+| email_verified | BOOLEAN | DEFAULT TRUE |
+| image | TEXT | NULL |
 | active | BOOLEAN | DEFAULT TRUE |
 | failed_attempts | INTEGER | DEFAULT 0 |
 | locked_until | TIMESTAMPTZ | NULL |
@@ -70,18 +71,88 @@ Roles iniciales: Administrador, Ventas y Producción.
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
+La contraseña ya no se guarda en `users`. `failed_attempts` vuelve a cero cuando el bloqueo expira y hay un nuevo intento, o cuando el acceso es correcto. El quinto intento fallido define `locked_until` a 15 minutos. Una cuenta inactiva no inicia sesión.
+
+### Tabla: permissions
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| key | VARCHAR(100) | UNIQUE, NOT NULL |
+| description | TEXT | NOT NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+Permisos de esta fase: `users.manage` y `audit.read`. Solo el rol Administrador los recibe.
+
+### Tabla: role_permissions
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| role_id | UUID | PK, FK roles |
+| permission_id | UUID | PK, FK permissions |
+
+### Tabla: accounts
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| account_id | TEXT | NOT NULL |
+| provider_id | TEXT | NOT NULL |
+| user_id | UUID | FK users, NOT NULL |
+| password | TEXT | NULL |
+| access_token | TEXT | NULL |
+| refresh_token | TEXT | NULL |
+| id_token | TEXT | NULL |
+| access_token_expires_at | TIMESTAMPTZ | NULL |
+| refresh_token_expires_at | TIMESTAMPTZ | NULL |
+| scope | TEXT | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+Las credenciales email/contraseña usan `provider_id = credential` y guardan el hash Argon2id en `password`.
+
+### Tabla: sessions
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| user_id | UUID | FK users, NOT NULL |
+| token | TEXT | UNIQUE, NOT NULL |
+| expires_at | TIMESTAMPTZ | NOT NULL |
+| ip_address | TEXT | NULL |
+| user_agent | TEXT | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+La sesión de Better Auth vence a los 30 minutos y se renueva con el uso. Revocar acceso elimina las filas de sesión del usuario.
+
+### Tabla: verifications
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| identifier | TEXT | NOT NULL |
+| value | TEXT | NOT NULL |
+| expires_at | TIMESTAMPTZ | NOT NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+Los tokens de recuperación usan el prefijo `reset-password:` y vencen a los 30 minutos. Emitir otro token, consumirlo, cambiar la contraseña o desactivar la cuenta elimina los tokens vigentes de esa cuenta.
+
 ### Tabla: audit_logs
 
 | Campo | Tipo | Restricciones |
 |---|---|---|
 | id | UUID | PK |
-| user_id | UUID | FK users |
+| user_id | UUID | FK users, NULL |
 | action | VARCHAR(100) | NOT NULL |
-| entity_type | VARCHAR(100) | NOT NULL |
-| entity_id | UUID | NOT NULL |
+| entity_type | VARCHAR(100) | NULL |
+| entity_id | UUID | NULL |
 | previous_data | JSONB | NULL |
 | new_data | JSONB | NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
+
+`user_id`, `entity_type` y `entity_id` aceptan NULL para intentos sin una entidad autenticada. `previous_data` y `new_data` no incluyen contraseñas, cookies ni tokens.
 
 ---
 
@@ -493,6 +564,13 @@ La entrega deberá conservar la relación con el pedido y los productos correspo
 Crear índices para:
 
 - `users.email`
+- `permissions.key`
+- `sessions.token`
+- `sessions.user_id`
+- `accounts.user_id`
+- `verifications.identifier`
+- `audit_logs.user_id`
+- `audit_logs.created_at`
 - `products.sku`
 - `product_variants.sku`
 - `quotes.folio`

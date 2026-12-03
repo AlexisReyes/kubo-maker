@@ -1,6 +1,6 @@
 # Roadmap del MVP de Kubo Maker
 
-**Estado:** T1 pasó sus checks; el commit de dependencias sigue bloqueado por el presupuesto RDD y espera un split adicional autorizado; la primera fase aún no está entregada.
+**Estado:** la fundación técnica corre en local con Better Auth, usuarios, permisos, auditoría y shell PWA. RF-008 y la fase quedan parciales: la recuperación solo está verificada con un adaptador de correo simulado.
 
 **Criterio de orden:** dependencias y orden recomendado en `docs/arquitectura-tecnica.md`, sección 11.
 
@@ -44,7 +44,7 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 
 | Orden | Fase | Requerimientos principales | Criterio de aceptación resumido | Estado |
 |---:|---|---|---|---|
-| 1 | Fundación técnica, autenticación, usuarios y permisos | RF-001–RF-009; RNF-001–RNF-004 | Aplicación ejecutable localmente; login, usuarios, autorización, recuperación, auditoría y pruebas de seguridad básicas verificadas. | Checks T1 pasan; C1 RDD bloqueado; split pendiente; fase no entregada |
+| 1 | Fundación técnica, autenticación, usuarios y permisos | RF-001–RF-009; RNF-001–RNF-004 | Aplicación ejecutable localmente; login, usuarios, autorización, recuperación, auditoría y pruebas de seguridad básicas verificadas. | Parcial: flujos locales verificados; RF-008 sin proveedor real |
 | 2 | Catálogo y clientes | RF-010–RF-024 | Categorías, productos, variantes/SKU, fotografías, clientes y consulta de historial funcionan mediante sus flujos principales. | Pendiente |
 | 3 | Inventario y costos | RF-025–RF-054 | Lotes y movimientos de material, consumo FIFO, impresoras, configuración de costos versionada y cálculos/snapshots reproducibles. | Pendiente |
 | 4 | Cotizaciones, pedidos y pagos | RF-055–RF-080 | Cotizaciones y PDF, conversión a pedido, descuentos, pagos manuales y saldo derivado de pagos funcionan de extremo a extremo. | Pendiente |
@@ -63,11 +63,11 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 | Costos | El ER resume costos; el diccionario incluye componentes y snapshots adicionales. | Reconciliar el diagrama con el diccionario antes de implementar costos. |
 | Inventario terminado y entregas | La base incluye RF-100–104; el ER y el diccionario difieren entre existencias y movimientos, y faltan artículos de entrega en el diccionario. | Mantener la fase 6 en el roadmap; aprobar un modelo físico coherente antes de implementarla. |
 | Márgenes y descuentos | Hay reglas requeridas sin campos suficientes para representar overrides y alcance/detalle de descuentos. | Completar el modelo en las fases de costos y pedidos, respectivamente. |
-| Auditoría | Existe `audit_logs`, pero falta el endpoint correspondiente en la arquitectura. | Definir acceso y responsabilidades de auditoría durante la fase 1. |
+| Auditoría | Existe `audit_logs`, pero faltaba el endpoint correspondiente en la arquitectura. | `GET /api/v1/audit-logs` exige el permiso `audit.read`, asignado a Administrador. |
 | Autenticación | La base dice “usuario y contraseña”; arquitectura y diccionario utilizan email. No se modela la expiración de sesión. | La propuesta interpreta “usuario” como email y exige definir la estrategia de sesión en el diseño. |
 | Decisiones abiertas | Siguen pendientes proveedor de correo, folios, distribución de descuentos, almacenamiento de fotos/PDF y zona horaria. | Resolver cada decisión antes de la fase que la necesita; no asumir proveedores externos. |
 | Estado de otros requisitos | La entrega directa, el alcance de mantenimiento de impresoras y la dirección de entrega aparecen con estados distintos entre documentos. | Aclarar y sincronizar los documentos antes de las fases afectadas. |
 
 ## Aprobación requerida
 
-El alcance, el diseño y el plan fueron aprobados. Los documentos iniciales quedaron en `21ea3a8` y la evaluación RDD los clasificó como pasivos. Los checks de T1 pasan; el commit de dependencias `ce2fde6` excedió el presupuesto nativo incluso con una lente. Se redujo la configuración de lint y el lockfile local; para separar aún más el candidato hace falta una nueva reescritura local de historia. El scaffold aún no implementa autenticación ni módulos de negocio, y la fase 1 sigue sin entregarse.
+El alcance, el diseño y el plan fueron aprobados. La fase 1 ya tiene monorepo, PostgreSQL local, Prisma, autenticación, usuarios, permisos, auditoría y el shell PWA. No se marca como entregada porque el envío real de RF-008 sigue sin proveedor ni autorización.

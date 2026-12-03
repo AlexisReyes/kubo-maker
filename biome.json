@@ -20,10 +20,18 @@
   "formatter": {
     "enabled": false
   },
+  "javascript": {
+    "parser": {
+      "unsafeParameterDecoratorsEnabled": true
+    }
+  },
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "style": {
+        "useImportType": "off"
+      }
     }
   },
   "assist": {

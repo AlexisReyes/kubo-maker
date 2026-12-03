@@ -1,0 +1,15 @@
+import Link from "next/link";
+import { ForgotPasswordForm } from "../../components/forgot-password-form";
+
+export default function ForgotPasswordPage() {
+  return (
+    <main className="narrow">
+      <p className="eyebrow">Kubo Maker</p>
+      <h1>Recuperar contraseña</h1>
+      <ForgotPasswordForm />
+      <p className="meta">
+        <Link href="/login">Volver al ingreso</Link>
+      </p>
+    </main>
+  );
+}

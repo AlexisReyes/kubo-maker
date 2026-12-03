@@ -2,10 +2,22 @@
   "name": "@kubo-maker/api",
   "private": true,
   "version": "0.1.0",
+  "scripts": {
+    "build": "npm run build --workspace @kubo-maker/database && tsc -p tsconfig.build.json",
+    "start": "node --env-file=../../.env dist/main.js",
+    "start:dev": "npm run build && node --env-file=../../.env dist/main.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run build --workspace @kubo-maker/auth && npm run build && NODE_ENV=test node --env-file=../../.env --test --test-concurrency=1 test/*.test.mjs"
+  },
   "dependencies": {
+    "@kubo-maker/auth": "^0.1.0",
+    "@kubo-maker/database": "0.1.0",
+    "@kubo-maker/shared": "0.1.0",
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
+    "argon2": "0.45.2",
+    "better-auth": "^1.7.29",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },

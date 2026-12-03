@@ -9,10 +9,14 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspace @kubo-maker/database && npm run build --workspace @kubo-maker/auth && npm run build --workspace @kubo-maker/api && npm run build --workspace @kubo-maker/web",
     "lint": "biome lint .",
-    "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "test": "npm run test --workspace @kubo-maker/shared && npm run test --workspace @kubo-maker/database && npm run test --workspace @kubo-maker/api",
+    "typecheck": "npm run typecheck --workspace @kubo-maker/shared && npm run typecheck --workspace @kubo-maker/database && npm run typecheck --workspace @kubo-maker/auth && npm run typecheck --workspace @kubo-maker/api && npm run typecheck --workspace @kubo-maker/web",
+    "dev:api": "npm run start:dev --workspace @kubo-maker/api",
+    "dev:web": "npm run dev --workspace @kubo-maker/web",
+    "db:migrate": "npm run migrate --workspace @kubo-maker/database",
+    "db:seed": "npm run seed --workspace @kubo-maker/database"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

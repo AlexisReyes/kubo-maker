@@ -2,7 +2,16 @@
   "name": "@kubo-maker/web",
   "private": true,
   "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
+    "@kubo-maker/auth": "^0.1.0",
+    "@kubo-maker/shared": "0.1.0",
+    "better-auth": "^1.7.29",
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

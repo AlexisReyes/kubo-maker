@@ -1,0 +1,57 @@
+export const PASSWORD_MIN_LENGTH = 10;
+export const LOCKOUT_THRESHOLD = 5;
+export const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+export const SESSION_IDLE_MS = 30 * 60 * 1000;
+export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+
+export const PERMISSION_USERS_MANAGE = "users.manage";
+export const PERMISSION_AUDIT_READ = "audit.read";
+
+export const ROLE_ADMINISTRATOR = "Administrador";
+export const ROLE_SALES = "Ventas";
+export const ROLE_PRODUCTION = "Producción";
+
+export type LockState = {
+  failedAttempts: number;
+  lockedUntil: Date | null;
+};
+
+export function passwordMeetsPolicy(password: string): boolean {
+  return password.length >= PASSWORD_MIN_LENGTH;
+}
+
+export function isLocked(state: LockState, now: Date): boolean {
+  return state.lockedUntil !== null && state.lockedUntil.getTime() > now.getTime();
+}
+
+export function nextFailedLogin(state: LockState, now: Date): LockState {
+  if (isLocked(state, now)) {
+    return {
+      failedAttempts: state.failedAttempts,
+      lockedUntil: state.lockedUntil,
+    };
+  }
+
+  const previousLockExpired = state.lockedUntil !== null;
+  const failedAttempts = (previousLockExpired ? 0 : state.failedAttempts) + 1;
+  if (failedAttempts >= LOCKOUT_THRESHOLD) {
+    return {
+      failedAttempts,
+      lockedUntil: new Date(now.getTime() + LOCKOUT_DURATION_MS),
+    };
+  }
+
+  return { failedAttempts, lockedUntil: null };
+}
+
+export function clearedLoginFailures(): LockState {
+  return { failedAttempts: 0, lockedUntil: null };
+}
+
+export function isSessionIdle(lastActivityAt: Date, now: Date): boolean {
+  return now.getTime() - lastActivityAt.getTime() >= SESSION_IDLE_MS;
+}
+
+export function hasPermission(permissions: readonly string[], permission: string): boolean {
+  return permissions.includes(permission);
+}

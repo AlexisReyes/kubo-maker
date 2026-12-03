@@ -24,6 +24,11 @@ erDiagram
     USERS ||--o{ QUALITY_CHECKS : inspects
 
     ROLES ||--o{ USERS : assigns
+    ROLES ||--o{ ROLE_PERMISSIONS : grants
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : includes
+    USERS ||--o{ SESSIONS : opens
+    USERS ||--o{ ACCOUNTS : owns
+    USERS ||--o{ AUDIT_LOGS : records
 
     CUSTOMERS ||--o{ QUOTES : requests
     CUSTOMERS ||--o{ ORDERS : owns
@@ -74,8 +79,50 @@ erDiagram
         uuid id PK
         uuid role_id FK
         string email
-        string password_hash
+        boolean email_verified
         boolean active
+        int failed_attempts
+        datetime locked_until
+    }
+
+    PERMISSIONS {
+        uuid id PK
+        string key
+    }
+
+    ROLE_PERMISSIONS {
+        uuid role_id PK
+        uuid permission_id PK
+    }
+
+    ACCOUNTS {
+        uuid id PK
+        uuid user_id FK
+        string provider_id
+        string password
+    }
+
+    SESSIONS {
+        uuid id PK
+        uuid user_id FK
+        string token
+        datetime expires_at
+    }
+
+    VERIFICATIONS {
+        uuid id PK
+        string identifier
+        string value
+        datetime expires_at
+    }
+
+    AUDIT_LOGS {
+        uuid id PK
+        uuid user_id FK
+        string action
+        string entity_type
+        uuid entity_id
+        datetime created_at
     }
 
     CUSTOMERS {
