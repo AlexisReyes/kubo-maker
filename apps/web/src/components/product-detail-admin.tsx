@@ -9,6 +9,7 @@ export type ProductDetail = {
   name: string;
   sku: string;
   salePrice: string;
+  suggestedPrice: string | null;
   productType: string;
   description: string | null;
   characteristics: string | null;
@@ -19,6 +20,7 @@ export type ProductDetail = {
     name: string;
     sku: string;
     salePrice: string | null;
+    suggestedPrice: string | null;
     effectiveSalePrice: string;
     isActive: boolean;
     images: Array<{ id: string; filename: string; downloadPath: string; variantId: string | null }>;
@@ -106,7 +108,8 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
       {error ? <p className="banner error">{error}</p> : null}
       <div className="banner">
         <p>
-          <strong>{product.name}</strong> · {product.sku} · ${product.salePrice}
+          <strong>{product.name}</strong> · {product.sku} · venta ${product.salePrice}
+          {product.suggestedPrice ? ` · sugerido $${product.suggestedPrice}` : " · sin precio sugerido"}
         </p>
         <p className="meta">
           {product.category.name} · {product.productType === "CUSTOM" ? "Personalizado" : "Propio"} ·{" "}
@@ -133,6 +136,7 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
                   <th>SKU</th>
                   <th>Precio propio</th>
                   <th>Precio efectivo</th>
+                  <th>Sugerido</th>
                   <th>Estado</th>
                 </tr>
               </thead>
@@ -143,6 +147,7 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
                     <td>{variant.sku}</td>
                     <td>{variant.salePrice ?? "Heredado"}</td>
                     <td>${variant.effectiveSalePrice}</td>
+                    <td>{variant.suggestedPrice ? `$${variant.suggestedPrice}` : "—"}</td>
                     <td>{variant.isActive ? "Activa" : "Inactiva"}</td>
                   </tr>
                 ))}

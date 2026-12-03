@@ -10,6 +10,11 @@ const MESSAGES: Record<string, string> = {
   validation: "Revisa los datos ingresados.",
   unauthenticated: "Tu sesión expiró. Vuelve a iniciar sesión.",
   not_found: "No se encontró el registro.",
+  insufficient_stock: "No hay existencia suficiente para ese consumo.",
+  lot_capacity: "Ese ajuste supera el peso registrado de la bobina.",
+  cost_settings_missing: "Primero configura los costos generales.",
+  material_inactive: "Ese material está inactivo.",
+  printer_inactive: "Esa impresora está inactiva.",
 };
 
 export function messageFromPayload(payload: unknown): string {
