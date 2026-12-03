@@ -184,12 +184,13 @@ El nombre es único sin distinguir mayúsculas (índice único sobre `lower(name
 | characteristics | TEXT | NULL |
 | sku | VARCHAR(100) | UNIQUE, NOT NULL |
 | sale_price | NUMERIC(14,2) | NOT NULL, >= 0 |
+| suggested_price | NUMERIC(14,2) | NULL, >= 0 |
 | product_type | VARCHAR(30) | NOT NULL |
 | is_active | BOOLEAN | DEFAULT TRUE |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
-`product_type`: STANDARD o CUSTOM. `characteristics` cubre RF-015.
+`product_type`: STANDARD o CUSTOM. `characteristics` cubre RF-015. `suggested_price` lo escribe solo el cálculo de costos; no sustituye a `sale_price`.
 
 ### Tabla: product_variants
 
@@ -200,6 +201,7 @@ El nombre es único sin distinguir mayúsculas (índice único sobre `lower(name
 | name | VARCHAR(150) | NOT NULL |
 | sku | VARCHAR(100) | UNIQUE, NOT NULL |
 | sale_price | NUMERIC(14,2) | NULL, >= 0 |
+| suggested_price | NUMERIC(14,2) | NULL, >= 0 |
 | is_active | BOOLEAN | DEFAULT TRUE |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
@@ -252,9 +254,10 @@ La dirección de entrega se conservará como fotografía histórica dentro del p
 | material_type | VARCHAR(50) | NOT NULL |
 | brand | VARCHAR(100) | NULL |
 | color | VARCHAR(100) | NULL |
-| waste_percentage | NUMERIC(7,4) | NULL |
+| waste_percentage | NUMERIC(7,4) | NULL, >= 0 |
 | is_active | BOOLEAN | DEFAULT TRUE |
 | created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
 
 ### Tabla: material_lots
 
@@ -279,16 +282,16 @@ Representa cada bobina o lote individual.
 | material_id | UUID | FK materials |
 | material_lot_id | UUID | FK material_lots |
 | movement_type | VARCHAR(30) | NOT NULL |
-| quantity_g | NUMERIC(14,4) | NOT NULL |
+| quantity_g | NUMERIC(14,4) | NOT NULL, > 0 |
 | reference_type | VARCHAR(50) | NULL |
 | reference_id | UUID | NULL |
 | user_id | UUID | FK users |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | notes | TEXT | NULL |
 
-Tipos iniciales: PURCHASE, CONSUMPTION y ADJUSTMENT.
+Tipos: `PURCHASE`, `CONSUMPTION`, `ADJUSTMENT_IN` y `ADJUSTMENT_OUT`. `quantity_g` es siempre positiva.
 
-Los movimientos deberán ser transaccionales e inmutables. Las correcciones se registrarán mediante movimientos compensatorios.
+Los movimientos son transaccionales e inmutables: la base rechaza su actualización y su borrado. Una corrección se registra con un ajuste. El peso restante de la bobina no puede ser negativo ni superar el peso inicial, y el costo y la identidad del lote no se modifican.
 
 ---
 
@@ -307,6 +310,10 @@ Los movimientos deberán ser transaccionales e inmutables. Las correcciones se r
 | useful_life_hours | NUMERIC(14,2) | NULL |
 | maintenance_cost_per_hour | NUMERIC(14,4) | NULL |
 | is_active | BOOLEAN | DEFAULT TRUE |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+La depreciación por hora es (adquisición − valor residual) / vida útil cuando los tres datos existen. Si falta uno, el componente vale cero. El mantenimiento por hora es el de la impresora; no hay un módulo de mantenimiento avanzado.
 
 ### Tabla: cost_settings
 
@@ -321,7 +328,59 @@ Los movimientos deberán ser transaccionales e inmutables. Las correcciones se r
 | effective_from | TIMESTAMPTZ | NOT NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
 
-Cada modificación generará una nueva configuración vigente. No se sobrescribirán los parámetros históricos.
+Cada modificación genera una fila nueva. La base rechaza actualizar o borrar configuraciones.
+
+`rounding_mode`: `INTEGER`, `MULTIPLE_OF_5` o `MULTIPLE_OF_10`. El margen debe ser menor que 100. Los porcentajes usan escala 0–100.
+
+### Tabla: margin_overrides
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| scope_type | VARCHAR(20) | NOT NULL |
+| category_id | UUID | FK categories, NULL |
+| product_id | UUID | FK products, NULL |
+| variant_id | UUID | FK product_variants, NULL |
+| margin_percentage | NUMERIC(7,4) | NOT NULL, >= 0 y < 100 |
+| effective_from | TIMESTAMPTZ | NOT NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+`scope_type`: `CATEGORY`, `PRODUCT` o `VARIANT`. Exactamente una de las tres llaves corresponde al alcance. Cada cambio inserta una fila; no se edita la anterior. Al calcular, gana variante, luego producto, luego categoría y al final `cost_settings.default_margin`.
+
+### Tabla: cost_profiles
+
+Receta del último cálculo guardado para un producto o una variante. Sirve para actualizar el precio sugerido cuando cambian costos o márgenes.
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| product_id | UUID | FK products, NULL, UNIQUE |
+| variant_id | UUID | FK product_variants, NULL, UNIQUE |
+| printer_id | UUID | FK printers, NULL |
+| print_hours | NUMERIC(14,4) | NOT NULL, >= 0 |
+| labor_hours | NUMERIC(14,4) | NOT NULL, >= 0 |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+Exactamente uno de `product_id` o `variant_id`.
+
+### Tabla: cost_profile_materials
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| cost_profile_id | UUID | FK cost_profiles |
+| material_id | UUID | FK materials |
+| weight_g | NUMERIC(14,4) | NOT NULL, > 0 |
+
+### Tabla: cost_profile_additional_items
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| cost_profile_id | UUID | FK cost_profiles |
+| description | VARCHAR(200) | NOT NULL |
+| amount | NUMERIC(14,2) | NOT NULL, >= 0 |
 
 ### Tabla: cost_calculations
 
@@ -330,7 +389,7 @@ Cada modificación generará una nueva configuración vigente. No se sobrescribi
 | id | UUID | PK |
 | product_id | UUID | FK products, NULL |
 | variant_id | UUID | FK product_variants, NULL |
-| quote_item_id | UUID | FK quote_items, NULL |
+| quote_item_id | UUID | NULL, sin FK hasta existir quote_items |
 | printer_id | UUID | FK printers, NULL |
 | settings_snapshot | JSONB | NOT NULL |
 | material_cost | NUMERIC(14,2) | NOT NULL |
@@ -344,7 +403,7 @@ Cada modificación generará una nueva configuración vigente. No se sobrescribi
 | suggested_price | NUMERIC(14,2) | NOT NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
 
-El cálculo conservará los parámetros y resultados utilizados, incluyendo los costos unitarios FIFO de materiales.
+El cálculo conserva parámetros y resultados, incluidos los costos unitarios FIFO, dentro de `settings_snapshot`. La fila no se actualiza ni se borra. El cálculo no descuenta inventario.
 
 ### Tabla: cost_additional_items
 
@@ -593,6 +652,8 @@ Crear índices para:
 - `production_orders.order_id`
 - `production_job_events.production_job_id`
 - `cost_calculations.created_at`
+- `cost_settings.effective_from`
+- `margin_overrides.category_id`, `product_id` y `variant_id` con `effective_from`
 
 ---
 

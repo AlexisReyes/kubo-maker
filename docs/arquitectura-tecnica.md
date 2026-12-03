@@ -288,7 +288,7 @@ No recomiendo desarrollar todos los módulos simultáneamente. Las dependencias 
    Productos, categorías, variantes, fotografías y clientes.
 3. **Inventario y costos**
 
-   Bobinas, FIFO, movimientos, impresoras, parámetros y cálculo de precios.
+   Bobinas, FIFO, movimientos, impresoras, parámetros y cálculo de precios. El diseño de la fase está en `docs/inventario-costos.design.md`.
 4. **Cotizaciones, pedidos y pagos**
 
    Cotizaciones PDF, conversión a pedidos, descuentos y pagos manuales.

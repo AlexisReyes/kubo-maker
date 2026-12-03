@@ -46,7 +46,7 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 |---:|---|---|---|---|
 | 1 | Fundación técnica, autenticación, usuarios y permisos | RF-001–RF-009; RNF-001–RNF-004 | Aplicación ejecutable localmente; login, usuarios, autorización, recuperación, auditoría y pruebas de seguridad básicas verificadas. | Parcial: flujos locales verificados; RF-008 sin proveedor real |
 | 2 | Catálogo y clientes | RF-010–RF-024 | Categorías, productos, variantes/SKU, fotografías, clientes y consulta de historial funcionan mediante sus flujos principales. | Parcial: RF-010–RF-021 y contrato vacío de historial verificados; RF-022/023 y historial con datos reales quedan para pedidos |
-| 3 | Inventario y costos | RF-025–RF-054 | Lotes y movimientos de material, consumo FIFO, impresoras, configuración de costos versionada y cálculos/snapshots reproducibles. | Pendiente |
+| 3 | Inventario y costos | RF-025–RF-054 | Lotes y movimientos de material, consumo FIFO, impresoras, configuración de costos versionada y cálculos/snapshots reproducibles. | Parcial: operación FIFO, impresoras, tarifas versionadas y snapshots verificados; el descuento automático al iniciar un trabajo queda en la fase 5 |
 | 4 | Cotizaciones, pedidos y pagos | RF-055–RF-080 | Cotizaciones y PDF, conversión a pedido, descuentos, pagos manuales y saldo derivado de pagos funcionan de extremo a extremo. | Pendiente |
 | 5 | Producción y calidad | RF-081–RF-099 | Trabajos de producción, impresora, historial de estados/tiempos y aprobación o rechazo de calidad quedan trazables. | Pendiente |
 | 6 | Productos terminados y entregas | RF-100–RF-110 | Existencias terminadas y entregas se registran con sus artículos, movimientos e historial; el flujo impide entregar cantidades no disponibles. | Pendiente; confirmar resolución del inventario terminado |
@@ -60,7 +60,7 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 |---|---|---|
 | Permisos | Los requerimientos piden permisos diferenciados, pero el ER y el diccionario solo modelan roles. | Definir el catálogo y la asignación de permisos en el diseño de la fase 1. |
 | Saldo de pedido | El ER almacena `ORDERS.balance`; el diccionario prohíbe editarlo y lo deriva de pagos. | Usar saldo derivado en la fase de pedidos y actualizar el ER. |
-| Costos | El ER resume costos; el diccionario incluye componentes y snapshots adicionales. | Reconciliar el diagrama con el diccionario antes de implementar costos. |
+| Costos | El ER resumía costos; el diccionario separa componentes y snapshots. | Reconciliado en la fase 3: el diagrama sigue al diccionario y los márgenes viven en `margin_overrides`. |
 | Inventario terminado y entregas | La base incluye RF-100–104; el ER y el diccionario difieren entre existencias y movimientos, y faltan artículos de entrega en el diccionario. | Mantener la fase 6 en el roadmap; aprobar un modelo físico coherente antes de implementarla. |
 | Márgenes y descuentos | Hay reglas requeridas sin campos suficientes para representar overrides y alcance/detalle de descuentos. | Completar el modelo en las fases de costos y pedidos, respectivamente. |
 | Auditoría | Existe `audit_logs`, pero faltaba el endpoint correspondiente en la arquitectura. | `GET /api/v1/audit-logs` exige el permiso `audit.read`, asignado a Administrador. |

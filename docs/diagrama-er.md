@@ -70,6 +70,14 @@ erDiagram
     PRODUCTS ||--o{ COST_CALCULATIONS : costs
     VARIANTS ||--o{ COST_CALCULATIONS : costs
     QUOTE_ITEMS ||--o{ COST_CALCULATIONS : snapshots
+    PRINTERS ||--o{ COST_CALCULATIONS : drives
+    COST_CALCULATIONS ||--o{ COST_ADDITIONAL_ITEMS : includes
+    CATEGORIES ||--o{ MARGIN_OVERRIDES : specializes
+    PRODUCTS ||--o{ MARGIN_OVERRIDES : specializes
+    VARIANTS ||--o{ MARGIN_OVERRIDES : specializes
+    PRODUCTS ||--o| COST_PROFILES : prices
+    VARIANTS ||--o| COST_PROFILES : prices
+    USERS ||--o{ INVENTORY_MOVEMENTS : records
 
     ROLES {
         uuid id PK
@@ -173,15 +181,16 @@ erDiagram
     MATERIALS {
         uuid id PK
         string name
-        string type
+        string material_type
         decimal waste_percentage
+        boolean is_active
     }
 
     MATERIAL_LOTS {
         uuid id PK
         uuid material_id FK
-        decimal initial_weight
-        decimal remaining_weight
+        decimal initial_weight_g
+        decimal remaining_weight_g
         decimal purchase_cost
         datetime received_at
     }
@@ -189,9 +198,10 @@ erDiagram
     INVENTORY_MOVEMENTS {
         uuid id PK
         uuid material_id FK
-        uuid lot_id FK
+        uuid material_lot_id FK
+        uuid user_id FK
         string movement_type
-        decimal quantity
+        decimal quantity_g
         datetime created_at
     }
 
@@ -244,7 +254,31 @@ erDiagram
         uuid id PK
         string name
         decimal power_kw
-        boolean active
+        decimal maintenance_cost_per_hour
+        decimal acquisition_cost
+        decimal residual_value
+        decimal useful_life_hours
+        boolean is_active
+    }
+
+    COST_SETTINGS {
+        uuid id PK
+        decimal electricity_price_kwh
+        decimal labor_rate_hour
+        decimal global_waste_percentage
+        decimal default_margin
+        string rounding_mode
+        datetime effective_from
+    }
+
+    MARGIN_OVERRIDES {
+        uuid id PK
+        string scope_type
+        uuid category_id FK
+        uuid product_id FK
+        uuid variant_id FK
+        decimal margin_percentage
+        datetime effective_from
     }
 
     PRODUCTION_ORDERS {
@@ -284,12 +318,24 @@ erDiagram
         uuid id PK
         uuid product_id FK
         uuid variant_id FK
-        uuid quote_item_id FK
+        uuid quote_item_id
+        uuid printer_id FK
+        json settings_snapshot
         decimal material_cost
-        decimal machine_cost
+        decimal electricity_cost
+        decimal maintenance_cost
+        decimal depreciation_cost
         decimal labor_cost
+        decimal additional_cost
         decimal total_cost
         decimal suggested_price
+    }
+
+    COST_ADDITIONAL_ITEMS {
+        uuid id PK
+        uuid cost_calculation_id FK
+        string description
+        decimal amount
     }
 
     FINISHED_INVENTORY {
@@ -331,6 +377,7 @@ Al consumir material, el sistema utilizará primero el lote más antiguo con exi
 
 Los movimientos de inventario serán históricos y no deberán eliminarse físicamente.
 B. Costos históricos
+El diagrama deja de resumir máquina en un solo importe. Electricidad, mantenimiento y depreciación se guardan por separado, como el diccionario. `quote_item_id` no tiene llave foránea hasta que existan las cotizaciones.
 Cada cálculo de costos conservará una fotografía de:
 - Precio de los materiales.
 - Tarifa eléctrica.
