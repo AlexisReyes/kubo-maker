@@ -59,11 +59,16 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "audit.read",
     "catalog.manage",
     "catalog.read",
+    "costs.calculate",
+    "costs.manage",
+    "costs.read",
     "customers.manage",
     "customers.read",
+    "inventory.manage",
+    "inventory.read",
     "users.manage",
   ]);
-  assert.equal(await prisma.rolePermission.count(), 10);
+  assert.equal(await prisma.rolePermission.count(), 21);
   assert.equal(await prisma.user.count(), 1);
   assert.equal(await prisma.account.count(), 1);
 
@@ -83,12 +88,31 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "audit.read",
     "catalog.manage",
     "catalog.read",
+    "costs.calculate",
+    "costs.manage",
+    "costs.read",
     "customers.manage",
     "customers.read",
+    "inventory.manage",
+    "inventory.read",
     "users.manage",
   ]);
-  assert.deepEqual(byRole.Ventas, ["catalog.read", "customers.manage", "customers.read"]);
-  assert.deepEqual(byRole["Producción"], ["catalog.read"]);
+  assert.equal(byRole.Ventas.includes("users.manage"), false);
+  assert.equal(byRole.Ventas.includes("inventory.manage"), false);
+  assert.equal(byRole.Ventas.includes("catalog.read"), true);
+  assert.deepEqual(byRole.Ventas, [
+    "catalog.read",
+    "costs.calculate",
+    "costs.read",
+    "customers.manage",
+    "customers.read",
+    "inventory.read",
+  ]);
+  const production = byRole.Producción;
+  assert.equal(production.includes("customers.manage"), false);
+  assert.equal(production.includes("costs.manage"), false);
+  assert.equal(production.includes("catalog.read"), true);
+  assert.deepEqual(production, ["catalog.read", "costs.read", "inventory.manage", "inventory.read"]);
 
   const admin = await prisma.user.findUniqueOrThrow({
     where: { email: adminEmail },

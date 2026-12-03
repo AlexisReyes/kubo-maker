@@ -5,8 +5,13 @@ import {
   PERMISSION_AUDIT_READ,
   PERMISSION_CATALOG_MANAGE,
   PERMISSION_CATALOG_READ,
+  PERMISSION_COSTS_CALCULATE,
+  PERMISSION_COSTS_MANAGE,
+  PERMISSION_COSTS_READ,
   PERMISSION_CUSTOMERS_MANAGE,
   PERMISSION_CUSTOMERS_READ,
+  PERMISSION_INVENTORY_MANAGE,
+  PERMISSION_INVENTORY_READ,
   PERMISSION_USERS_MANAGE,
   ROLE_ADMINISTRATOR,
   ROLE_PRODUCTION,
@@ -17,15 +22,15 @@ import {
 const ROLES = [
   {
     name: ROLE_ADMINISTRATOR,
-    description: "Administra usuarios, permisos, catálogo, clientes y auditoría.",
+    description: "Administra usuarios, permisos, catálogo, clientes, inventario, costos y auditoría.",
   },
   {
     name: ROLE_SALES,
-    description: "Consulta el catálogo y administra clientes.",
+    description: "Consulta el catálogo y el inventario, administra clientes y calcula precios.",
   },
   {
     name: ROLE_PRODUCTION,
-    description: "Consulta el catálogo para operaciones de taller.",
+    description: "Consulta el catálogo y administra el inventario del taller.",
   },
 ] as const;
 
@@ -54,6 +59,26 @@ const PERMISSIONS = [
     key: PERMISSION_CUSTOMERS_MANAGE,
     description: "Crear, actualizar y activar o desactivar clientes.",
   },
+  {
+    key: PERMISSION_INVENTORY_READ,
+    description: "Consultar materiales, existencias y movimientos.",
+  },
+  {
+    key: PERMISSION_INVENTORY_MANAGE,
+    description: "Registrar materiales, lotes, ajustes y consumos.",
+  },
+  {
+    key: PERMISSION_COSTS_READ,
+    description: "Consultar impresoras, parámetros y cálculos de costo.",
+  },
+  {
+    key: PERMISSION_COSTS_CALCULATE,
+    description: "Calcular el costo de fabricación y el precio sugerido.",
+  },
+  {
+    key: PERMISSION_COSTS_MANAGE,
+    description: "Configurar impresoras, tarifas, márgenes y redondeo.",
+  },
 ] as const;
 
 const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
@@ -64,13 +89,26 @@ const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
     PERMISSION_CATALOG_MANAGE,
     PERMISSION_CUSTOMERS_READ,
     PERMISSION_CUSTOMERS_MANAGE,
+    PERMISSION_INVENTORY_READ,
+    PERMISSION_INVENTORY_MANAGE,
+    PERMISSION_COSTS_READ,
+    PERMISSION_COSTS_CALCULATE,
+    PERMISSION_COSTS_MANAGE,
   ],
   [ROLE_SALES]: [
     PERMISSION_CATALOG_READ,
     PERMISSION_CUSTOMERS_READ,
     PERMISSION_CUSTOMERS_MANAGE,
+    PERMISSION_INVENTORY_READ,
+    PERMISSION_COSTS_READ,
+    PERMISSION_COSTS_CALCULATE,
   ],
-  [ROLE_PRODUCTION]: [PERMISSION_CATALOG_READ],
+  [ROLE_PRODUCTION]: [
+    PERMISSION_CATALOG_READ,
+    PERMISSION_INVENTORY_READ,
+    PERMISSION_INVENTORY_MANAGE,
+    PERMISSION_COSTS_READ,
+  ],
 };
 
 export async function seedFoundation(

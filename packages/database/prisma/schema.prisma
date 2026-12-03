@@ -51,10 +51,11 @@ model User {
   lastLoginAt    DateTime? @map("last_login_at") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  role           Role      @relation(fields: [roleId], references: [id])
+  role           Role                 @relation(fields: [roleId], references: [id])
   sessions       Session[]
   accounts       Account[]
   auditLogs      AuditLog[]
+  inventoryMovements InventoryMovement[]
 
   @@index([roleId])
   @@map("users")
@@ -130,8 +131,9 @@ model Category {
   description String?
   isActive    Boolean   @default(true) @map("is_active")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  products    Product[]
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  products        Product[]
+  marginOverrides MarginOverride[]
 
   @@map("categories")
 }
@@ -144,6 +146,7 @@ model Product {
   characteristics  String?
   sku              String           @unique @db.VarChar(100)
   salePrice        Decimal          @map("sale_price") @db.Decimal(14, 2)
+  suggestedPrice   Decimal?         @map("suggested_price") @db.Decimal(14, 2)
   productType      String           @map("product_type") @db.VarChar(30)
   isActive         Boolean          @default(true) @map("is_active")
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -151,6 +154,9 @@ model Product {
   category         Category         @relation(fields: [categoryId], references: [id])
   variants         ProductVariant[]
   images           ProductImage[]
+  marginOverrides  MarginOverride[]
+  costProfile      CostProfile?
+  costCalculations CostCalculation[]
 
   @@index([categoryId])
   @@index([name])
@@ -162,12 +168,16 @@ model ProductVariant {
   productId String         @map("product_id") @db.Uuid
   name      String         @db.VarChar(150)
   sku       String         @unique @db.VarChar(100)
-  salePrice Decimal?       @map("sale_price") @db.Decimal(14, 2)
-  isActive  Boolean        @default(true) @map("is_active")
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
-  images    ProductImage[]
+  salePrice        Decimal?          @map("sale_price") @db.Decimal(14, 2)
+  suggestedPrice   Decimal?          @map("suggested_price") @db.Decimal(14, 2)
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  product          Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  images           ProductImage[]
+  marginOverrides  MarginOverride[]
+  costProfile      CostProfile?
+  costCalculations CostCalculation[]
 
   @@index([productId])
   @@map("product_variants")
@@ -201,4 +211,189 @@ model Customer {
 
   @@index([name])
   @@map("customers")
+}
+
+model Material {
+  id                String                @id @default(uuid()) @db.Uuid
+  name              String                @db.VarChar(150)
+  materialType      String                @map("material_type") @db.VarChar(50)
+  brand             String?               @db.VarChar(100)
+  color             String?               @db.VarChar(100)
+  wastePercentage   Decimal?              @map("waste_percentage") @db.Decimal(7, 4)
+  isActive          Boolean               @default(true) @map("is_active")
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lots              MaterialLot[]
+  movements         InventoryMovement[]
+  profileMaterials  CostProfileMaterial[]
+
+  @@index([name])
+  @@map("materials")
+}
+
+model MaterialLot {
+  id               String              @id @default(uuid()) @db.Uuid
+  materialId       String              @map("material_id") @db.Uuid
+  lotCode          String?             @map("lot_code") @db.VarChar(100)
+  initialWeightG   Decimal             @map("initial_weight_g") @db.Decimal(14, 4)
+  remainingWeightG Decimal             @map("remaining_weight_g") @db.Decimal(14, 4)
+  purchaseCost     Decimal             @map("purchase_cost") @db.Decimal(14, 2)
+  receivedAt       DateTime            @map("received_at") @db.Timestamptz(6)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  material         Material            @relation(fields: [materialId], references: [id])
+  movements        InventoryMovement[]
+
+  @@index([materialId])
+  @@index([receivedAt])
+  @@map("material_lots")
+}
+
+model InventoryMovement {
+  id            String      @id @default(uuid()) @db.Uuid
+  materialId    String      @map("material_id") @db.Uuid
+  materialLotId String      @map("material_lot_id") @db.Uuid
+  movementType  String      @map("movement_type") @db.VarChar(30)
+  quantityG     Decimal     @map("quantity_g") @db.Decimal(14, 4)
+  referenceType String?     @map("reference_type") @db.VarChar(50)
+  referenceId   String?     @map("reference_id") @db.Uuid
+  userId        String?     @map("user_id") @db.Uuid
+  notes         String?
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  material      Material    @relation(fields: [materialId], references: [id])
+  lot           MaterialLot @relation(fields: [materialLotId], references: [id])
+  user          User?       @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([materialId])
+  @@index([materialLotId])
+  @@map("inventory_movements")
+}
+
+model Printer {
+  id                      String           @id @default(uuid()) @db.Uuid
+  name                    String           @db.VarChar(100)
+  model                   String?          @db.VarChar(100)
+  powerKw                 Decimal          @map("power_kw") @db.Decimal(10, 4)
+  acquisitionCost         Decimal?         @map("acquisition_cost") @db.Decimal(14, 2)
+  residualValue           Decimal?         @map("residual_value") @db.Decimal(14, 2)
+  usefulLifeHours         Decimal?         @map("useful_life_hours") @db.Decimal(14, 2)
+  maintenanceCostPerHour  Decimal?         @map("maintenance_cost_per_hour") @db.Decimal(14, 4)
+  isActive                Boolean          @default(true) @map("is_active")
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  profiles                CostProfile[]
+  calculations            CostCalculation[]
+
+  @@map("printers")
+}
+
+model CostSettings {
+  id                     String   @id @default(uuid()) @db.Uuid
+  electricityPriceKwh    Decimal  @map("electricity_price_kwh") @db.Decimal(14, 4)
+  laborRateHour          Decimal  @map("labor_rate_hour") @db.Decimal(14, 4)
+  globalWastePercentage  Decimal  @map("global_waste_percentage") @db.Decimal(7, 4)
+  defaultMargin          Decimal  @map("default_margin") @db.Decimal(7, 4)
+  roundingMode           String   @map("rounding_mode") @db.VarChar(20)
+  effectiveFrom          DateTime @map("effective_from") @db.Timestamptz(6)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([effectiveFrom])
+  @@map("cost_settings")
+}
+
+model MarginOverride {
+  id                String          @id @default(uuid()) @db.Uuid
+  scopeType         String          @map("scope_type") @db.VarChar(20)
+  categoryId        String?         @map("category_id") @db.Uuid
+  productId         String?         @map("product_id") @db.Uuid
+  variantId         String?         @map("variant_id") @db.Uuid
+  marginPercentage  Decimal         @map("margin_percentage") @db.Decimal(7, 4)
+  effectiveFrom     DateTime        @map("effective_from") @db.Timestamptz(6)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  category          Category?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  product           Product?        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant           ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([categoryId, effectiveFrom])
+  @@index([productId, effectiveFrom])
+  @@index([variantId, effectiveFrom])
+  @@map("margin_overrides")
+}
+
+model CostProfile {
+  id           String                     @id @default(uuid()) @db.Uuid
+  productId    String?                    @unique @map("product_id") @db.Uuid
+  variantId    String?                    @unique @map("variant_id") @db.Uuid
+  printerId    String?                    @map("printer_id") @db.Uuid
+  printHours   Decimal                    @map("print_hours") @db.Decimal(14, 4)
+  laborHours   Decimal                    @map("labor_hours") @db.Decimal(14, 4)
+  createdAt    DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  product      Product?                   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant      ProductVariant?            @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  printer      Printer?                   @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  materials    CostProfileMaterial[]
+  additions    CostProfileAdditionalItem[]
+
+  @@index([printerId])
+  @@map("cost_profiles")
+}
+
+model CostProfileMaterial {
+  id            String      @id @default(uuid()) @db.Uuid
+  costProfileId String      @map("cost_profile_id") @db.Uuid
+  materialId    String      @map("material_id") @db.Uuid
+  weightG       Decimal     @map("weight_g") @db.Decimal(14, 4)
+  profile       CostProfile @relation(fields: [costProfileId], references: [id], onDelete: Cascade)
+  material      Material    @relation(fields: [materialId], references: [id])
+
+  @@unique([costProfileId, materialId])
+  @@map("cost_profile_materials")
+}
+
+model CostProfileAdditionalItem {
+  id            String      @id @default(uuid()) @db.Uuid
+  costProfileId String      @map("cost_profile_id") @db.Uuid
+  description   String      @db.VarChar(200)
+  amount        Decimal     @db.Decimal(14, 2)
+  profile       CostProfile @relation(fields: [costProfileId], references: [id], onDelete: Cascade)
+
+  @@map("cost_profile_additional_items")
+}
+
+model CostCalculation {
+  id                 String               @id @default(uuid()) @db.Uuid
+  productId          String?              @map("product_id") @db.Uuid
+  variantId          String?              @map("variant_id") @db.Uuid
+  quoteItemId        String?              @map("quote_item_id") @db.Uuid
+  printerId          String?              @map("printer_id") @db.Uuid
+  settingsSnapshot   Json                 @map("settings_snapshot")
+  materialCost       Decimal              @map("material_cost") @db.Decimal(14, 2)
+  electricityCost    Decimal              @map("electricity_cost") @db.Decimal(14, 2)
+  maintenanceCost    Decimal              @map("maintenance_cost") @db.Decimal(14, 2)
+  depreciationCost   Decimal              @map("depreciation_cost") @db.Decimal(14, 2)
+  laborCost          Decimal              @map("labor_cost") @db.Decimal(14, 2)
+  additionalCost     Decimal              @map("additional_cost") @db.Decimal(14, 2)
+  totalCost          Decimal              @map("total_cost") @db.Decimal(14, 2)
+  marginPercentage   Decimal              @map("margin_percentage") @db.Decimal(7, 4)
+  suggestedPrice     Decimal              @map("suggested_price") @db.Decimal(14, 2)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  product            Product?             @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant            ProductVariant?      @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  printer            Printer?             @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  additionalItems    CostAdditionalItem[]
+
+  @@index([createdAt])
+  @@index([productId])
+  @@index([variantId])
+  @@map("cost_calculations")
+}
+
+model CostAdditionalItem {
+  id                String          @id @default(uuid()) @db.Uuid
+  costCalculationId String          @map("cost_calculation_id") @db.Uuid
+  description       String          @db.VarChar(200)
+  amount            Decimal         @db.Decimal(14, 2)
+  calculation       CostCalculation @relation(fields: [costCalculationId], references: [id], onDelete: Cascade)
+
+  @@map("cost_additional_items")
 }
