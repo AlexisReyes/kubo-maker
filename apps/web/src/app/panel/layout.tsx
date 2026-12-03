@@ -6,6 +6,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const session = await requireSession();
   const canManageUsers = session.permissions.includes("users.manage");
   const canReadAudit = session.permissions.includes("audit.read");
+  const canReadCatalog = session.permissions.includes("catalog.read");
+  const canReadCustomers = session.permissions.includes("customers.read");
 
   return (
     <div className="shell">
@@ -17,6 +19,9 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         </div>
         <nav>
           <Link href="/panel">Inicio</Link>
+          {canReadCatalog ? <Link href="/panel/categories">Categorías</Link> : null}
+          {canReadCatalog ? <Link href="/panel/products">Productos</Link> : null}
+          {canReadCustomers ? <Link href="/panel/customers">Clientes</Link> : null}
           {canManageUsers ? <Link href="/panel/users">Usuarios</Link> : null}
           {canReadAudit ? <Link href="/panel/audit">Auditoría</Link> : null}
           <LogoutButton />

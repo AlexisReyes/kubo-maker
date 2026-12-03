@@ -21,7 +21,7 @@ before(async () => {
   });
   prisma = new PrismaClient({ datasourceUrl: databaseUrl });
   await prisma.$executeRawUnsafe(
-    "TRUNCATE TABLE audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
+    "TRUNCATE TABLE product_images, product_variants, products, categories, customers, audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
   );
 });
 
@@ -55,16 +55,40 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
   const roles = (await prisma.role.findMany()).map((role) => role.name).sort();
   assert.deepEqual(roles, ["Administrador", "Producción", "Ventas"].sort());
   const permissions = (await prisma.permission.findMany()).map((permission) => permission.key).sort();
-  assert.deepEqual(permissions, ["audit.read", "users.manage"]);
-  assert.equal(await prisma.rolePermission.count(), 2);
+  assert.deepEqual(permissions, [
+    "audit.read",
+    "catalog.manage",
+    "catalog.read",
+    "customers.manage",
+    "customers.read",
+    "users.manage",
+  ]);
+  assert.equal(await prisma.rolePermission.count(), 10);
   assert.equal(await prisma.user.count(), 1);
   assert.equal(await prisma.account.count(), 1);
 
-  const links = await prisma.rolePermission.findMany({ include: { role: true } });
-  assert.equal(
-    links.every((link) => link.role.name === "Administrador"),
-    true,
+  const links = await prisma.rolePermission.findMany({
+    include: { role: true, permission: true },
+  });
+  const byRole = Object.fromEntries(
+    ["Administrador", "Ventas", "Producción"].map((name) => [
+      name,
+      links
+        .filter((link) => link.role.name === name)
+        .map((link) => link.permission.key)
+        .sort(),
+    ]),
   );
+  assert.deepEqual(byRole.Administrador, [
+    "audit.read",
+    "catalog.manage",
+    "catalog.read",
+    "customers.manage",
+    "customers.read",
+    "users.manage",
+  ]);
+  assert.deepEqual(byRole.Ventas, ["catalog.read", "customers.manage", "customers.read"]);
+  assert.deepEqual(byRole["Producción"], ["catalog.read"]);
 
   const admin = await prisma.user.findUniqueOrThrow({
     where: { email: adminEmail },

@@ -6,10 +6,19 @@ export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 export const PERMISSION_USERS_MANAGE = "users.manage";
 export const PERMISSION_AUDIT_READ = "audit.read";
+export const PERMISSION_CATALOG_READ = "catalog.read";
+export const PERMISSION_CATALOG_MANAGE = "catalog.manage";
+export const PERMISSION_CUSTOMERS_READ = "customers.read";
+export const PERMISSION_CUSTOMERS_MANAGE = "customers.manage";
 
 export const ROLE_ADMINISTRATOR = "Administrador";
 export const ROLE_SALES = "Ventas";
 export const ROLE_PRODUCTION = "Producción";
+
+export const PRODUCT_TYPE_STANDARD = "STANDARD";
+export const PRODUCT_TYPE_CUSTOM = "CUSTOM";
+export const PRODUCT_TYPES = [PRODUCT_TYPE_STANDARD, PRODUCT_TYPE_CUSTOM] as const;
+export type ProductType = (typeof PRODUCT_TYPES)[number];
 
 export type LockState = {
   failedAttempts: number;

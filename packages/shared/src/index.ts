@@ -4,7 +4,14 @@ export {
   PASSWORD_MIN_LENGTH,
   PASSWORD_RESET_TTL_MS,
   PERMISSION_AUDIT_READ,
+  PERMISSION_CATALOG_MANAGE,
+  PERMISSION_CATALOG_READ,
+  PERMISSION_CUSTOMERS_MANAGE,
+  PERMISSION_CUSTOMERS_READ,
   PERMISSION_USERS_MANAGE,
+  PRODUCT_TYPES,
+  PRODUCT_TYPE_CUSTOM,
+  PRODUCT_TYPE_STANDARD,
   ROLE_ADMINISTRATOR,
   ROLE_PRODUCTION,
   ROLE_SALES,
@@ -17,4 +24,4 @@ export {
   passwordMeetsPolicy,
 } from "./security-policy";
 
-export type { LockState } from "./security-policy";
+export type { LockState, ProductType } from "./security-policy";

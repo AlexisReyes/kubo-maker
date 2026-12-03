@@ -82,7 +82,9 @@ La contraseña ya no se guarda en `users`. `failed_attempts` vuelve a cero cuand
 | description | TEXT | NOT NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
 
-Permisos de esta fase: `users.manage` y `audit.read`. Solo el rol Administrador los recibe.
+Permisos fundación: `users.manage` y `audit.read` (solo Administrador).
+
+Permisos de catálogo y clientes: `catalog.read` (Administrador, Ventas, Producción), `catalog.manage` (Administrador), `customers.read` y `customers.manage` (Administrador y Ventas). Quien tiene `*.manage` también recibe el `*.read` correspondiente.
 
 ### Tabla: role_permissions
 
@@ -167,50 +169,56 @@ Los tokens de recuperación usan el prefijo `reset-password:` y vencen a los 30 
 | description | TEXT | NULL |
 | is_active | BOOLEAN | DEFAULT TRUE |
 | created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+El nombre es único sin distinguir mayúsculas (índice único sobre `lower(name)`).
 
 ### Tabla: products
 
 | Campo | Tipo | Restricciones |
 |---|---|---|
 | id | UUID | PK |
-| category_id | UUID | FK categories |
+| category_id | UUID | FK categories, NOT NULL |
 | name | VARCHAR(200) | NOT NULL |
 | description | TEXT | NULL |
-| sku | VARCHAR(100) | UNIQUE |
-| sale_price | NUMERIC(14,2) | NOT NULL |
+| characteristics | TEXT | NULL |
+| sku | VARCHAR(100) | UNIQUE, NOT NULL |
+| sale_price | NUMERIC(14,2) | NOT NULL, >= 0 |
 | product_type | VARCHAR(30) | NOT NULL |
 | is_active | BOOLEAN | DEFAULT TRUE |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
-`product_type`: STANDARD o CUSTOM.
+`product_type`: STANDARD o CUSTOM. `characteristics` cubre RF-015.
 
 ### Tabla: product_variants
 
 | Campo | Tipo | Restricciones |
 |---|---|---|
 | id | UUID | PK |
-| product_id | UUID | FK products |
+| product_id | UUID | FK products, NOT NULL |
 | name | VARCHAR(150) | NOT NULL |
-| sku | VARCHAR(100) | UNIQUE |
-| sale_price | NUMERIC(14,2) | NULL |
+| sku | VARCHAR(100) | UNIQUE, NOT NULL |
+| sale_price | NUMERIC(14,2) | NULL, >= 0 |
 | is_active | BOOLEAN | DEFAULT TRUE |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
 
-La variante puede tener precio propio. Si no tiene precio independiente, utilizará el precio del producto.
+La variante puede tener precio propio. Si `sale_price` es NULL, el precio efectivo es el del producto. El servicio rechaza un SKU ya usado en `products`.
 
 ### Tabla: product_images
 
 | Campo | Tipo | Restricciones |
 |---|---|---|
 | id | UUID | PK |
-| product_id | UUID | FK products |
+| product_id | UUID | FK products, NOT NULL |
 | variant_id | UUID | FK product_variants, NULL |
 | storage_key | TEXT | NOT NULL |
 | filename | VARCHAR(255) | NOT NULL |
 | sort_order | INTEGER | DEFAULT 0 |
 | created_at | TIMESTAMPTZ | NOT NULL |
 
-Las fotografías se almacenarán fuera de PostgreSQL; la base de datos conservará sus referencias.
+Las fotografías se almacenan fuera de PostgreSQL en un directorio local (`KUBO_STORAGE_DIR`); la base conserva referencias relativas. Si `variant_id` está presente, la variante debe pertenecer al mismo producto.
 
 ---
 
@@ -609,7 +617,7 @@ Crear índices para:
 - Venta directa sin cotización previa.
 - Política de pedidos y trabajos cancelados en el MVP.
 - Tratamiento de descuentos y su distribución entre partidas.
-- Estrategia de almacenamiento de fotografías y PDFs.
+- Estrategia de almacenamiento de PDFs. Las fotografías del catálogo usan almacenamiento local en la fase 2.
 - Configuración de zona horaria del negocio.
 - Política de numeración de folios.
 

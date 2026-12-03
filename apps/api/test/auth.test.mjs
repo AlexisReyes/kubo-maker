@@ -124,8 +124,10 @@ before(async () => {
   const { seedFoundation } = require("../../../packages/database/dist/seed.js");
   prisma = new PrismaClient({ datasourceUrl: databaseUrl });
   await prisma.$executeRawUnsafe(
-    "TRUNCATE TABLE audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
+    "TRUNCATE TABLE product_images, product_variants, products, categories, customers, audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
   );
+  process.env.KUBO_STORAGE_DIR = process.env.KUBO_STORAGE_DIR || `/tmp/kubo-maker-api-test-storage`;
+
   await seedFoundation(prisma, process.env);
 
   const authModule = await import("@kubo-maker/auth");

@@ -3,6 +3,10 @@ import type { PrismaClient } from "@prisma/client";
 import {
   PASSWORD_MIN_LENGTH,
   PERMISSION_AUDIT_READ,
+  PERMISSION_CATALOG_MANAGE,
+  PERMISSION_CATALOG_READ,
+  PERMISSION_CUSTOMERS_MANAGE,
+  PERMISSION_CUSTOMERS_READ,
   PERMISSION_USERS_MANAGE,
   ROLE_ADMINISTRATOR,
   ROLE_PRODUCTION,
@@ -13,15 +17,15 @@ import {
 const ROLES = [
   {
     name: ROLE_ADMINISTRATOR,
-    description: "Administra usuarios, permisos y auditoría.",
+    description: "Administra usuarios, permisos, catálogo, clientes y auditoría.",
   },
   {
     name: ROLE_SALES,
-    description: "Opera el flujo comercial cuando esos módulos existan.",
+    description: "Consulta el catálogo y administra clientes.",
   },
   {
     name: ROLE_PRODUCTION,
-    description: "Opera producción y calidad cuando esos módulos existan.",
+    description: "Consulta el catálogo para operaciones de taller.",
   },
 ] as const;
 
@@ -34,7 +38,40 @@ const PERMISSIONS = [
     key: PERMISSION_AUDIT_READ,
     description: "Consultar el registro de auditoría.",
   },
+  {
+    key: PERMISSION_CATALOG_READ,
+    description: "Consultar categorías, productos, variantes e imágenes.",
+  },
+  {
+    key: PERMISSION_CATALOG_MANAGE,
+    description: "Crear, actualizar y activar o desactivar el catálogo.",
+  },
+  {
+    key: PERMISSION_CUSTOMERS_READ,
+    description: "Consultar clientes y su historial comercial.",
+  },
+  {
+    key: PERMISSION_CUSTOMERS_MANAGE,
+    description: "Crear, actualizar y activar o desactivar clientes.",
+  },
 ] as const;
+
+const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
+  [ROLE_ADMINISTRATOR]: [
+    PERMISSION_USERS_MANAGE,
+    PERMISSION_AUDIT_READ,
+    PERMISSION_CATALOG_READ,
+    PERMISSION_CATALOG_MANAGE,
+    PERMISSION_CUSTOMERS_READ,
+    PERMISSION_CUSTOMERS_MANAGE,
+  ],
+  [ROLE_SALES]: [
+    PERMISSION_CATALOG_READ,
+    PERMISSION_CUSTOMERS_READ,
+    PERMISSION_CUSTOMERS_MANAGE,
+  ],
+  [ROLE_PRODUCTION]: [PERMISSION_CATALOG_READ],
+};
 
 export async function seedFoundation(
   prisma: PrismaClient,
@@ -56,26 +93,37 @@ export async function seedFoundation(
     });
   }
 
-  const administrator = await prisma.role.findUniqueOrThrow({
-    where: { name: ROLE_ADMINISTRATOR },
+  const roles = await prisma.role.findMany({
+    where: { name: { in: Object.keys(ROLE_PERMISSION_KEYS) } },
   });
   const permissions = await prisma.permission.findMany({
     where: { key: { in: PERMISSIONS.map((permission) => permission.key) } },
   });
+  const permissionByKey = new Map(permissions.map((permission) => [permission.key, permission]));
 
-  for (const permission of permissions) {
-    await prisma.rolePermission.upsert({
-      where: {
-        roleId_permissionId: {
-          roleId: administrator.id,
-          permissionId: permission.id,
+  for (const role of roles) {
+    const keys = ROLE_PERMISSION_KEYS[role.name] ?? [];
+    for (const key of keys) {
+      const permission = permissionByKey.get(key);
+      if (!permission) {
+        throw new Error(`Missing permission ${key} during seed.`);
+      }
+      await prisma.rolePermission.upsert({
+        where: {
+          roleId_permissionId: {
+            roleId: role.id,
+            permissionId: permission.id,
+          },
         },
-      },
-      update: {},
-      create: { roleId: administrator.id, permissionId: permission.id },
-    });
+        update: {},
+        create: { roleId: role.id, permissionId: permission.id },
+      });
+    }
   }
 
+  const administrator = await prisma.role.findUniqueOrThrow({
+    where: { name: ROLE_ADMINISTRATOR },
+  });
   const existingAdministrator = await prisma.user.findFirst({
     where: { roleId: administrator.id },
   });

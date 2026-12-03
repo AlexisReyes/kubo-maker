@@ -45,7 +45,7 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 | Orden | Fase | Requerimientos principales | Criterio de aceptación resumido | Estado |
 |---:|---|---|---|---|
 | 1 | Fundación técnica, autenticación, usuarios y permisos | RF-001–RF-009; RNF-001–RNF-004 | Aplicación ejecutable localmente; login, usuarios, autorización, recuperación, auditoría y pruebas de seguridad básicas verificadas. | Parcial: flujos locales verificados; RF-008 sin proveedor real |
-| 2 | Catálogo y clientes | RF-010–RF-024 | Categorías, productos, variantes/SKU, fotografías, clientes y consulta de historial funcionan mediante sus flujos principales. | Pendiente |
+| 2 | Catálogo y clientes | RF-010–RF-024 | Categorías, productos, variantes/SKU, fotografías, clientes y consulta de historial funcionan mediante sus flujos principales. | Parcial: RF-010–RF-021 y contrato vacío de historial verificados; RF-022/023 y historial con datos reales quedan para pedidos |
 | 3 | Inventario y costos | RF-025–RF-054 | Lotes y movimientos de material, consumo FIFO, impresoras, configuración de costos versionada y cálculos/snapshots reproducibles. | Pendiente |
 | 4 | Cotizaciones, pedidos y pagos | RF-055–RF-080 | Cotizaciones y PDF, conversión a pedido, descuentos, pagos manuales y saldo derivado de pagos funcionan de extremo a extremo. | Pendiente |
 | 5 | Producción y calidad | RF-081–RF-099 | Trabajos de producción, impresora, historial de estados/tiempos y aprobación o rechazo de calidad quedan trazables. | Pendiente |
@@ -65,7 +65,7 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 | Márgenes y descuentos | Hay reglas requeridas sin campos suficientes para representar overrides y alcance/detalle de descuentos. | Completar el modelo en las fases de costos y pedidos, respectivamente. |
 | Auditoría | Existe `audit_logs`, pero faltaba el endpoint correspondiente en la arquitectura. | `GET /api/v1/audit-logs` exige el permiso `audit.read`, asignado a Administrador. |
 | Autenticación | La base dice “usuario y contraseña”; arquitectura y diccionario utilizan email. No se modela la expiración de sesión. | La propuesta interpreta “usuario” como email y exige definir la estrategia de sesión en el diseño. |
-| Decisiones abiertas | Siguen pendientes proveedor de correo, folios, distribución de descuentos, almacenamiento de fotos/PDF y zona horaria. | Resolver cada decisión antes de la fase que la necesita; no asumir proveedores externos. |
+| Decisiones abiertas | Siguen pendientes proveedor de correo, folios, distribución de descuentos, almacenamiento de PDF y zona horaria. Las fotografías del catálogo usan almacenamiento local (`KUBO_STORAGE_DIR`) en la fase 2. | Resolver cada decisión restante antes de la fase que la necesita; no asumir proveedores externos. |
 | Estado de otros requisitos | La entrega directa, el alcance de mantenimiento de impresoras y la dirección de entrega aparecen con estados distintos entre documentos. | Aclarar y sincronizar los documentos antes de las fases afectadas. |
 
 ## Aprobación requerida

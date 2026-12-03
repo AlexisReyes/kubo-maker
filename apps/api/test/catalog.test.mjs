@@ -1,0 +1,288 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { ensureDatabase } from "../../../packages/database/test/ensure-database.mjs";
+
+const require = createRequire(import.meta.url);
+const databaseName = "kubo_maker_catalog_test";
+const databaseUrl = `postgresql://kubo_maker:kubo_maker_local_only@127.0.0.1:5433/${databaseName}`;
+const adminEmail = "admin-catalog@kubo.test";
+const adminPassword = "administrator-password";
+const origin = "http://127.0.0.1:3000";
+const authSecret = "test-better-auth-secret-with-32chars-min";
+
+process.env.DATABASE_URL = databaseUrl;
+process.env.WEB_ORIGINS = origin;
+process.env.BETTER_AUTH_URL = origin;
+process.env.BETTER_AUTH_SECRET = authSecret;
+process.env.KUBO_ADMIN_EMAIL = adminEmail;
+process.env.KUBO_ADMIN_PASSWORD = adminPassword;
+process.env.KUBO_ADMIN_NAME = "Administrador";
+
+let app;
+let baseUrl;
+let prisma;
+let auth;
+let storageDir;
+
+const PNG_1X1 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+function cookiePair(setCookie, name) {
+  return setCookie.find((item) => item.startsWith(`${name}=`))?.split(";")[0] ?? "";
+}
+
+function cookieHeader(pairs) {
+  return pairs.filter(Boolean).join("; ");
+}
+
+async function request(pathName, { method = "GET", body, cookies = "", csrf = "", requestOrigin = origin } = {}) {
+  const headers = {};
+  if (requestOrigin) headers.origin = requestOrigin;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  if (cookies) headers.cookie = cookies;
+  if (csrf) headers["x-csrf-token"] = csrf;
+  const response = await fetch(`${baseUrl}${pathName}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    payload: text ? JSON.parse(text) : null,
+    setCookie: response.headers.getSetCookie(),
+  };
+}
+
+async function issueCsrf(sessionCookies = "") {
+  const response = await request("/api/v1/auth/csrf", { cookies: sessionCookies });
+  assert.equal(response.status, 200, JSON.stringify(response.payload));
+  return {
+    token: response.payload.csrfToken,
+    cookie: cookiePair(response.setCookie, "kubo_csrf"),
+  };
+}
+
+async function authorized(sessionCookies) {
+  const csrf = await issueCsrf(sessionCookies);
+  return {
+    cookies: cookieHeader([sessionCookies, csrf.cookie]),
+    csrf: csrf.token,
+  };
+}
+
+async function signIn(email, password) {
+  const response = await auth.api.signInEmail({
+    body: { email, password },
+    asResponse: true,
+  });
+  const setCookie = response.headers.getSetCookie?.() ?? [];
+  const session =
+    cookiePair(setCookie, "better-auth.session_token") ||
+    cookiePair(setCookie, "__Secure-better-auth.session_token");
+  return {
+    status: response.status,
+    session,
+    cookies: session,
+  };
+}
+
+async function createRoleUser(adminCookies, roleName, email) {
+  const roles = await request("/api/v1/roles", { cookies: adminCookies });
+  const role = roles.payload.roles.find((item) => item.name === roleName);
+  assert.ok(role, roleName);
+  const created = await request("/api/v1/users", {
+    method: "POST",
+    body: { name: roleName, email, password: "role-password", roleId: role.id },
+    ...(await authorized(adminCookies)),
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.payload));
+  const login = await signIn(email, "role-password");
+  assert.equal(login.status, 200);
+  return login.cookies;
+}
+
+before(async () => {
+  storageDir = await mkdtemp(path.join(tmpdir(), "kubo-catalog-"));
+  process.env.KUBO_STORAGE_DIR = storageDir;
+  ensureDatabase(databaseName);
+  execFileSync("npx", ["prisma", "migrate", "deploy"], {
+    cwd: new URL("../../../packages/database", import.meta.url),
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+    stdio: "inherit",
+  });
+  const { PrismaClient } = require("@prisma/client");
+  const { seedFoundation } = require("../../../packages/database/dist/seed.js");
+  prisma = new PrismaClient({ datasourceUrl: databaseUrl });
+  await prisma.$executeRawUnsafe(
+    "TRUNCATE TABLE product_images, product_variants, products, categories, customers, audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
+  );
+  await seedFoundation(prisma, process.env);
+
+  const authModule = await import("@kubo-maker/auth");
+  auth = authModule.createAuth(prisma);
+
+  const { Test } = require("@nestjs/testing");
+  const { AppModule } = require("../dist/app.module.js");
+  const { configureApplication } = require("../dist/app.setup.js");
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = moduleRef.createNestApplication();
+  configureApplication(app);
+  await app.listen(0, "127.0.0.1");
+  baseUrl = await app.getUrl();
+});
+
+after(async () => {
+  await app?.close();
+  await prisma?.$disconnect();
+  if (storageDir) {
+    await rm(storageDir, { recursive: true, force: true });
+  }
+});
+
+test("catalog and customers flows enforce permissions, SKU rules, images, and empty history", async () => {
+  const admin = await signIn(adminEmail, adminPassword);
+  assert.equal(admin.status, 200);
+  const salesCookies = await createRoleUser(admin.cookies, "Ventas", "sales-catalog@kubo.test");
+  const productionCookies = await createRoleUser(admin.cookies, "Producción", "prod-catalog@kubo.test");
+
+  const category = await request("/api/v1/categories", {
+    method: "POST",
+    body: { name: "Figuras", description: "Catálogo propio" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(category.status, 201, JSON.stringify(category.payload));
+
+  const duplicateCategory = await request("/api/v1/categories", {
+    method: "POST",
+    body: { name: "figuras" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(duplicateCategory.status, 409);
+
+  const salesCategory = await request("/api/v1/categories", {
+    method: "POST",
+    body: { name: "No permitido" },
+    ...(await authorized(salesCookies)),
+  });
+  assert.equal(salesCategory.status, 403);
+
+  const product = await request("/api/v1/products", {
+    method: "POST",
+    body: {
+      categoryId: category.payload.id,
+      name: "Llavero",
+      description: "Pieza estándar",
+      characteristics: "PLA, 5 cm",
+      sku: "LLA-001",
+      salePrice: 120,
+      productType: "STANDARD",
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(product.status, 201, JSON.stringify(product.payload));
+  assert.equal(product.payload.salePrice, "120.00");
+
+  const variant = await request(`/api/v1/products/${product.payload.id}/variants`, {
+    method: "POST",
+    body: { name: "Rojo", sku: "LLA-001-R", salePrice: null },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(variant.status, 201, JSON.stringify(variant.payload));
+  assert.equal(variant.payload.salePrice, null);
+  assert.equal(variant.payload.effectiveSalePrice, "120.00");
+
+  const crossSku = await request(`/api/v1/products/${product.payload.id}/variants`, {
+    method: "POST",
+    body: { name: "Duplicado", sku: "LLA-001" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(crossSku.status, 409);
+
+  const csrf = await authorized(admin.cookies);
+  const form = new FormData();
+  form.append("file", new Blob([PNG_1X1], { type: "image/png" }), "sample.png");
+  form.append("variantId", variant.payload.id);
+  const upload = await fetch(`${baseUrl}/api/v1/products/${product.payload.id}/images`, {
+    method: "POST",
+    headers: {
+      origin,
+      cookie: csrf.cookies,
+      "x-csrf-token": csrf.csrf,
+    },
+    body: form,
+  });
+  const uploadPayload = await upload.json();
+  assert.equal(upload.status, 201, JSON.stringify(uploadPayload));
+  assert.equal(uploadPayload.variantId, variant.payload.id);
+
+  const download = await fetch(uploadPayload.downloadPath.replace("/api/v1", `${baseUrl}/api/v1`), {
+    headers: { cookie: admin.cookies },
+  });
+  assert.equal(download.status, 200);
+  const bytes = Buffer.from(await download.arrayBuffer());
+  assert.deepEqual(bytes, PNG_1X1);
+
+  const invalidImage = await fetch(`${baseUrl}/api/v1/products/${product.payload.id}/images`, {
+    method: "POST",
+    headers: {
+      origin,
+      cookie: csrf.cookies,
+      "x-csrf-token": csrf.csrf,
+    },
+    body: (() => {
+      const bad = new FormData();
+      bad.append("file", new Blob([Buffer.from("not-an-image")], { type: "text/plain" }), "bad.txt");
+      return bad;
+    })(),
+  });
+  assert.equal(invalidImage.status, 400);
+
+  const search = await request("/api/v1/products?q=LLA-001-R", { cookies: productionCookies });
+  assert.equal(search.status, 200);
+  assert.equal(search.payload.products.length, 1);
+
+  const customer = await request("/api/v1/customers", {
+    method: "POST",
+    body: {
+      name: "Cliente Demo",
+      phone: "5551234567",
+      email: "cliente@kubo.test",
+      notes: "Preferencia matutina",
+    },
+    ...(await authorized(salesCookies)),
+  });
+  assert.equal(customer.status, 201, JSON.stringify(customer.payload));
+
+  const productionCustomer = await request("/api/v1/customers", { cookies: productionCookies });
+  assert.equal(productionCustomer.status, 403);
+
+  const history = await request(`/api/v1/customers/${customer.payload.id}/history`, {
+    cookies: salesCookies,
+  });
+  assert.equal(history.status, 200);
+  assert.deepEqual(history.payload, { quotes: [], orders: [] });
+
+  const audits = await prisma.auditLog.findMany({
+    where: { action: { in: ["product_image.created", "customer.created", "product.created"] } },
+    orderBy: { createdAt: "desc" },
+  });
+  assert.ok(audits.length >= 3);
+  const imageAudit = audits.find((entry) => entry.action === "product_image.created");
+  assert.ok(imageAudit);
+  const serialized = JSON.stringify(imageAudit.newData);
+  assert.equal(serialized.includes("iVBORw0KGgo"), false);
+  assert.equal(serialized.includes(PNG_1X1.toString("base64")), false);
+
+  const storedFiles = await readFile(
+    path.join(storageDir, "products", product.payload.id, `${uploadPayload.id}.png`),
+  );
+  assert.deepEqual(storedFiles, PNG_1X1);
+});

@@ -36,6 +36,7 @@ erDiagram
     CATEGORIES ||--o{ PRODUCTS : groups
     PRODUCTS ||--o{ VARIANTS : has
     PRODUCTS ||--o{ PRODUCT_IMAGES : contains
+    VARIANTS ||--o{ PRODUCT_IMAGES : illustrates
 
     QUOTES ||--o{ QUOTE_ITEMS : contains
     QUOTE_ITEMS ||--o| PRODUCTS : references
@@ -125,16 +126,10 @@ erDiagram
         datetime created_at
     }
 
-    CUSTOMERS {
-        uuid id PK
-        string name
-        string phone
-        string email
-    }
-
     CATEGORIES {
         uuid id PK
         string name
+        boolean is_active
     }
 
     PRODUCTS {
@@ -142,8 +137,10 @@ erDiagram
         uuid category_id FK
         string name
         string sku
+        text characteristics
         decimal sale_price
-        boolean active
+        string product_type
+        boolean is_active
     }
 
     VARIANTS {
@@ -152,6 +149,25 @@ erDiagram
         string sku
         string name
         decimal sale_price
+        boolean is_active
+    }
+
+    PRODUCT_IMAGES {
+        uuid id PK
+        uuid product_id FK
+        uuid variant_id FK
+        string storage_key
+        string filename
+        int sort_order
+    }
+
+    CUSTOMERS {
+        uuid id PK
+        string name
+        string phone
+        string email
+        text notes
+        boolean is_active
     }
 
     MATERIALS {

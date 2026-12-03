@@ -7,7 +7,7 @@ Kubo Maker is a responsive operations platform for the 3D-printing workflow. The
 Requirements: Node.js 24, npm, and Docker Compose. The Compose file starts PostgreSQL only; the web and API run on the host.
 
 1. Install workspace dependencies with `npm install`.
-2. Copy `.env.example` to `.env` and set `BETTER_AUTH_SECRET` to a random value of at least 32 characters (`npx auth@latest secret` works). Keep `BETTER_AUTH_URL` at `http://127.0.0.1:3000` for local HTTP.
+2. Copy `.env.example` to `.env` and set `BETTER_AUTH_SECRET` to a random value of at least 32 characters (`npx auth@latest secret` works). Keep `BETTER_AUTH_URL` at `http://127.0.0.1:3000` for local HTTP. Set `KUBO_STORAGE_DIR` to a writable local directory for product photographs.
 3. Start PostgreSQL with `docker compose up -d db`.
 4. Apply migrations with `DATABASE_URL=postgresql://kubo_maker:kubo_maker_local_only@127.0.0.1:5433/kubo_maker npm run db:migrate`.
 5. Seed roles and the first administrator. Set `KUBO_ADMIN_EMAIL`, `KUBO_ADMIN_PASSWORD` (at least 10 characters), and optionally `KUBO_ADMIN_NAME`, then run `npm run db:seed`. The seed does not create a default password.
