@@ -10,6 +10,7 @@ import {
 } from "@kubo-maker/shared";
 import { AuditService } from "../audit/audit.service";
 import { apiError } from "../http/api-error";
+import { lockMaterialRows, runStockTransaction } from "../inventory/material-lock";
 import type {
   CalculationAddition,
   CalculationMaterial,
@@ -91,7 +92,8 @@ export class CostsService {
     suggestedPrices: PriceUpdate[];
     skippedPrices: PriceSkip[];
   }> {
-    return this.prisma.client.$transaction(async (tx) => {
+    return runStockTransaction(() =>
+      this.prisma.client.$transaction(async (tx) => {
       const existing = await tx.printer.findUnique({ where: { id: printerId } });
       if (!existing) throw apiError("not_found", "not_found", "Printer does not exist.");
       const next = { ...presentPrinter(existing), ...changes };
@@ -108,7 +110,8 @@ export class CostsService {
       });
       const prices = await this.recalculate(tx, { printerId });
       return { printer: view, ...prices };
-    }, transactionOptions);
+    }, transactionOptions),
+    );
   }
 
   async setPrinterActive(actor: AuthenticatedUser, printerId: string, isActive: boolean): Promise<PrinterView> {
@@ -138,7 +141,8 @@ export class CostsService {
   }
 
   async createSettings(actor: AuthenticatedUser, input: SettingsInput) {
-    return this.prisma.client.$transaction(async (tx) => {
+    return runStockTransaction(() =>
+      this.prisma.client.$transaction(async (tx) => {
       const settings = await tx.costSettings.create({ data: { ...input, effectiveFrom: new Date() } });
       const view = presentSettings(settings);
       await this.audit.record(tx, {
@@ -150,7 +154,8 @@ export class CostsService {
       });
       const prices = await this.recalculate(tx, { all: true });
       return { settings: view, ...prices };
-    }, transactionOptions);
+    }, transactionOptions),
+    );
   }
 
   async listMargins() {
@@ -166,7 +171,8 @@ export class CostsService {
     actor: AuthenticatedUser,
     input: { scopeType: MarginScope; categoryId: string | null; productId: string | null; variantId: string | null; marginPercentage: string },
   ) {
-    return this.prisma.client.$transaction(async (tx) => {
+    return runStockTransaction(() =>
+      this.prisma.client.$transaction(async (tx) => {
       await this.assertMarginTarget(tx, input);
       const margin = await tx.marginOverride.create({
         data: { ...input, effectiveFrom: new Date() },
@@ -188,7 +194,8 @@ export class CostsService {
             : { variantId: input.variantId ?? "" };
       const prices = await this.recalculate(tx, scope);
       return { margin: view, ...prices };
-    }, transactionOptions);
+    }, transactionOptions),
+    );
   }
 
   async listCalculations(productId?: string, variantId?: string, limit = 20, offset = 0) {
@@ -203,7 +210,8 @@ export class CostsService {
   }
 
   async calculate(actor: AuthenticatedUser, input: CalculationInput): Promise<CalculationResult> {
-    return this.prisma.client.$transaction(async (tx) => {
+    return runStockTransaction(() =>
+      this.prisma.client.$transaction(async (tx) => {
       const result = await this.calculateIn(tx, input, "interactive");
       await this.audit.record(tx, {
         userId: actor.id,
@@ -213,13 +221,18 @@ export class CostsService {
         newData: { calculationId: result.calculation.id, suggestedPrice: result.calculation.suggestedPrice, salePrice: result.salePrice },
       });
       return result;
-    }, transactionOptions);
+    }, transactionOptions),
+    );
   }
 
   async recalculate(tx: Tx, scope: RecalcScope): Promise<{ suggestedPrices: PriceUpdate[]; skippedPrices: PriceSkip[] }> {
     const settings = await this.currentSettings(tx);
     if (!settings) return { suggestedPrices: [], skippedPrices: [] };
     const profiles = await this.profilesFor(tx, scope);
+    await lockMaterialRows(
+      tx,
+      profiles.flatMap((profile) => profile.materials.map((material) => material.materialId)),
+    );
     const suggestedPrices: PriceUpdate[] = [];
     const skippedPrices: PriceSkip[] = [];
     for (const profile of profiles) {
@@ -299,7 +312,7 @@ export class CostsService {
           materials,
           additionalItems: input.additionalItems,
         }),
-        productId: target.variantId ? target.productId : target.productId,
+        productId: target.productId,
         variantId: target.variantId,
       };
     } catch (error) {
@@ -335,6 +348,11 @@ export class CostsService {
   }
 
   private async saveProfile(tx: Tx, input: CalculationInput, productId: string | null, variantId: string | null): Promise<void> {
+    if (variantId) {
+      await tx.$queryRaw`SELECT "id" FROM "product_variants" WHERE "id" = CAST(${variantId} AS uuid) FOR UPDATE`;
+    } else if (productId) {
+      await tx.$queryRaw`SELECT "id" FROM "products" WHERE "id" = CAST(${productId} AS uuid) FOR UPDATE`;
+    }
     const data = { printerId: input.printerId, printHours: input.printHours, laborHours: input.laborHours };
     const existing = variantId
       ? await tx.costProfile.findUnique({ where: { variantId } })
@@ -344,6 +362,7 @@ export class CostsService {
       : await tx.costProfile.create({
           data: { ...data, productId: variantId ? null : productId, variantId },
         });
+    await tx.$queryRaw`SELECT "id" FROM "cost_profiles" WHERE "id" = CAST(${profile.id} AS uuid) FOR UPDATE`;
     await tx.costProfileMaterial.deleteMany({ where: { costProfileId: profile.id } });
     await tx.costProfileAdditionalItem.deleteMany({ where: { costProfileId: profile.id } });
     if (input.materials.length > 0) {
@@ -440,14 +459,7 @@ export class CostsService {
   }
 
   private async lockMaterials(tx: Tx, materialIds: string[]): Promise<void> {
-    for (const materialId of materialIds) {
-      await tx.$queryRaw`
-        SELECT "id" FROM "material_lots"
-        WHERE "material_id" = CAST(${materialId} AS uuid)
-        ORDER BY "received_at" ASC, "created_at" ASC, "id" ASC
-        FOR UPDATE
-      `;
-    }
+    await lockMaterialRows(tx, materialIds);
   }
 
   private async profilesFor(tx: Tx, scope: RecalcScope): Promise<ProfileRecord[]> {

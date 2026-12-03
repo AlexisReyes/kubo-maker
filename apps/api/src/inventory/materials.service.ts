@@ -12,8 +12,7 @@ import {
   presentMovement,
   type MaterialView,
 } from "./inventory-views";
-
-const transactionOptions = { timeout: 20_000 };
+import { lockMaterialRows, runStockTransaction, stockMaterialIds, transactionOptions } from "./material-lock";
 
 @Injectable()
 export class MaterialsService {
@@ -64,81 +63,90 @@ export class MaterialsService {
   }
 
   async update(actor: AuthenticatedUser, materialId: string, changes: MaterialChanges) {
-    return this.prisma.client.$transaction(async (tx) => {
-      const existing = await tx.material.findUnique({ where: { id: materialId }, include: { lots: true } });
-      if (!existing) throw apiError("not_found", "not_found", "Material does not exist.");
-      const material = await tx.material.update({ where: { id: materialId }, data: changes, include: { lots: true } });
-      const view = presentMaterial(material, material.lots);
-      await this.audit.record(tx, {
-        userId: actor.id,
-        action: "material.updated",
-        entityType: "material",
-        entityId: material.id,
-        previousData: presentMaterial(existing, existing.lots),
-        newData: view,
-      });
-      const prices = changes.wastePercentage !== undefined ? await this.costs.recalculate(tx, { materialId }) : { suggestedPrices: [], skippedPrices: [] };
-      return { ...view, ...prices };
-    }, transactionOptions);
+    return runStockTransaction(() =>
+      this.prisma.client.$transaction(async (tx) => {
+        await lockMaterialRows(tx, await stockMaterialIds(tx, materialId));
+        const existing = await tx.material.findUnique({ where: { id: materialId }, include: { lots: true } });
+        if (!existing) throw apiError("not_found", "not_found", "Material does not exist.");
+        const material = await tx.material.update({ where: { id: materialId }, data: changes, include: { lots: true } });
+        const view = presentMaterial(material, material.lots);
+        await this.audit.record(tx, {
+          userId: actor.id,
+          action: "material.updated",
+          entityType: "material",
+          entityId: material.id,
+          previousData: presentMaterial(existing, existing.lots),
+          newData: view,
+        });
+        const prices = changes.wastePercentage !== undefined ? await this.costs.recalculate(tx, { materialId }) : { suggestedPrices: [], skippedPrices: [] };
+        return { ...view, ...prices };
+      }, transactionOptions),
+    );
   }
 
   async setActive(actor: AuthenticatedUser, materialId: string, isActive: boolean): Promise<MaterialView> {
-    return this.prisma.client.$transaction(async (tx) => {
-      const existing = await tx.material.findUnique({ where: { id: materialId }, include: { lots: true } });
-      if (!existing) throw apiError("not_found", "not_found", "Material does not exist.");
-      const material = await tx.material.update({
-        where: { id: materialId },
-        data: { isActive },
-        include: { lots: true },
-      });
-      const view = presentMaterial(material, material.lots);
-      await this.audit.record(tx, {
-        userId: actor.id,
-        action: isActive ? "material.activated" : "material.deactivated",
-        entityType: "material",
-        entityId: material.id,
-        previousData: presentMaterial(existing, existing.lots),
-        newData: view,
-      });
-      return view;
-    });
+    return runStockTransaction(() =>
+      this.prisma.client.$transaction(async (tx) => {
+        await lockMaterialRows(tx, [materialId]);
+        const existing = await tx.material.findUnique({ where: { id: materialId }, include: { lots: true } });
+        if (!existing) throw apiError("not_found", "not_found", "Material does not exist.");
+        const material = await tx.material.update({
+          where: { id: materialId },
+          data: { isActive },
+          include: { lots: true },
+        });
+        const view = presentMaterial(material, material.lots);
+        await this.audit.record(tx, {
+          userId: actor.id,
+          action: isActive ? "material.activated" : "material.deactivated",
+          entityType: "material",
+          entityId: material.id,
+          previousData: presentMaterial(existing, existing.lots),
+          newData: view,
+        });
+        return view;
+      }, transactionOptions),
+    );
   }
 
   async receive(actor: AuthenticatedUser, materialId: string, input: LotInput) {
-    return this.prisma.client.$transaction(async (tx) => {
-      const material = await tx.material.findUnique({ where: { id: materialId } });
-      if (!material) throw apiError("not_found", "not_found", "Material does not exist.");
-      if (!material.isActive) throw apiError("conflict", "material_inactive", "Material is inactive.");
-      const lot = await tx.materialLot.create({
-        data: {
-          materialId,
-          lotCode: input.lotCode,
-          initialWeightG: input.initialWeightG,
-          remainingWeightG: input.initialWeightG,
-          purchaseCost: input.purchaseCost,
-          receivedAt: input.receivedAt ? new Date(input.receivedAt) : new Date(),
-        },
-      });
-      const movement = await tx.inventoryMovement.create({
-        data: {
-          materialId,
-          materialLotId: lot.id,
-          movementType: MOVEMENT_PURCHASE,
-          quantityG: input.initialWeightG,
-          referenceType: "material_lot",
-          referenceId: lot.id,
+    return runStockTransaction(() =>
+      this.prisma.client.$transaction(async (tx) => {
+        await lockMaterialRows(tx, await stockMaterialIds(tx, materialId));
+        const material = await tx.material.findUnique({ where: { id: materialId } });
+        if (!material) throw apiError("not_found", "not_found", "Material does not exist.");
+        if (!material.isActive) throw apiError("conflict", "material_inactive", "Material is inactive.");
+        const lot = await tx.materialLot.create({
+          data: {
+            materialId,
+            lotCode: input.lotCode,
+            initialWeightG: input.initialWeightG,
+            remainingWeightG: input.initialWeightG,
+            purchaseCost: input.purchaseCost,
+            receivedAt: input.receivedAt ? new Date(input.receivedAt) : new Date(),
+          },
+        });
+        const movement = await tx.inventoryMovement.create({
+          data: {
+            materialId,
+            materialLotId: lot.id,
+            movementType: MOVEMENT_PURCHASE,
+            quantityG: input.initialWeightG,
+            referenceType: "material_lot",
+            referenceId: lot.id,
+            userId: actor.id,
+          },
+        });
+        await this.audit.record(tx, {
           userId: actor.id,
-        },
-      });
-      await this.audit.record(tx, {
-        userId: actor.id,
-        action: "material_lot.received",
-        entityType: "material_lot",
-        entityId: lot.id,
-        newData: { lot: presentLot(lot), movement: presentMovement(movement) },
-      });
-      const prices = await this.costs.recalculate(tx, { materialId });
-      return { lot: presentLot(lot), movement: presentMovement(movement), ...prices };
-    }, transactionOptions);
+          action: "material_lot.received",
+          entityType: "material_lot",
+          entityId: lot.id,
+          newData: { lot: presentLot(lot), movement: presentMovement(movement) },
+        });
+        const prices = await this.costs.recalculate(tx, { materialId });
+        return { lot: presentLot(lot), movement: presentMovement(movement), ...prices };
+      }, transactionOptions),
+    );
   }
 }

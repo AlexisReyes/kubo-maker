@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   cost_settings_missing: "Primero configura los costos generales.",
   material_inactive: "Ese material está inactivo.",
   printer_inactive: "Esa impresora está inactiva.",
+  inventory_busy: "El inventario está ocupado. Inténtalo de nuevo.",
 };
 
 export function messageFromPayload(payload: unknown): string {

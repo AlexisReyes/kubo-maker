@@ -26,3 +26,5 @@ L1. Considera toda la documentacion (en el directorio docs) y el roadmap para im
 L2. 2026-12-03. El descuento automático al iniciar un trabajo no se cablea: los trabajos son de la fase 5. La fase queda Parcial, no Entregada.
 
 L3. 2026-12-03. `npm run typecheck` y `npm run lint` pasan. El aviso de `<img>` en el detalle de producto ya existía. La suite completa pasó salvo el inventario, que veía bobinas de una corrida anterior; al truncar las tablas nuevas, `apps/api/test/inventory-costs.test.mjs` pasa. Las rutas del panel compilan y, sin sesión, redirigen a login.
+
+L4. 2026-12-03. La revisión encontró que bloquear solo las bobinas existentes perdía gramos si la bobina se insertaba durante el consumo, y que el orden de bloqueo podía terminar en deadlock. El arreglo bloquea las filas de material por id antes de leer lotes. Un ajuste de un material inactivo ahora responde `material_inactive`.

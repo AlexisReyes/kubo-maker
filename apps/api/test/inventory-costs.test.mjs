@@ -419,4 +419,67 @@ test("inventory FIFO, immutable history, and reproducible cost snapshots", async
   assert.deepEqual([firstRace.status, secondRace.status].sort(), [201, 409]);
   const raceStock = await request(`/api/v1/materials/${raceMaterial.payload.id}`, { cookies: production });
   assert.equal(raceStock.payload.stock.remainingGrams, "0.0000");
+
+  const paused = await request("/api/v1/materials", {
+    method: "POST",
+    body: { name: "TPU", materialType: "TPU" },
+    ...(await authorized(production)),
+  });
+  const pausedLot = await request(`/api/v1/materials/${paused.payload.id}/lots`, {
+    method: "POST",
+    body: { initialWeightG: 100, purchaseCost: 20 },
+    ...(await authorized(production)),
+  });
+  const deactivated = await request(`/api/v1/materials/${paused.payload.id}/active`, {
+    method: "PATCH",
+    body: { isActive: false },
+    ...(await authorized(production)),
+  });
+  assert.equal(deactivated.status, 200);
+  const pausedAdjustment = await request("/api/v1/inventory/adjustments", {
+    method: "POST",
+    body: { lotId: pausedLot.payload.lot.id, direction: "out", quantityG: 1 },
+    ...(await authorized(production)),
+  });
+  assert.equal(pausedAdjustment.status, 409);
+  assert.equal(pausedAdjustment.payload.code, "material_inactive");
+
+  const overlap = await request("/api/v1/materials", {
+    method: "POST",
+    body: { name: "Nylon", materialType: "Nylon" },
+    ...(await authorized(production)),
+  });
+  let purchasedGrams = 0;
+  let consumedGrams = 0;
+  for (let round = 0; round < 4; round += 1) {
+    const receiptAuth = await authorized(production);
+    const leftAuth = await authorized(production);
+    const rightAuth = await authorized(production);
+    const [receipt, left, right] = await Promise.all([
+      request(`/api/v1/materials/${overlap.payload.id}/lots`, {
+        method: "POST",
+        body: { initialWeightG: 100, purchaseCost: 10 },
+        ...receiptAuth,
+      }),
+      request("/api/v1/inventory/consumptions", {
+        method: "POST",
+        body: { materialId: overlap.payload.id, quantityG: 100 },
+        ...leftAuth,
+      }),
+      request("/api/v1/inventory/consumptions", {
+        method: "POST",
+        body: { materialId: overlap.payload.id, quantityG: 100 },
+        ...rightAuth,
+      }),
+    ]);
+    assert.equal(receipt.status, 201, JSON.stringify(receipt.payload));
+    for (const result of [left, right]) {
+      if (result.status === 201) consumedGrams += 100;
+      else assert.equal(result.status, 409, JSON.stringify(result.payload));
+    }
+    purchasedGrams += 100;
+  }
+  const overlapStock = await request(`/api/v1/materials/${overlap.payload.id}`, { cookies: production });
+  assert.equal(overlapStock.payload.stock.remainingGrams, (purchasedGrams - consumedGrams).toFixed(4));
+  assert.ok(consumedGrams <= purchasedGrams);
 });
