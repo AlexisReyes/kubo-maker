@@ -10,6 +10,11 @@ export const PERMISSION_CATALOG_READ = "catalog.read";
 export const PERMISSION_CATALOG_MANAGE = "catalog.manage";
 export const PERMISSION_CUSTOMERS_READ = "customers.read";
 export const PERMISSION_CUSTOMERS_MANAGE = "customers.manage";
+export const PERMISSION_INVENTORY_READ = "inventory.read";
+export const PERMISSION_INVENTORY_MANAGE = "inventory.manage";
+export const PERMISSION_COSTS_READ = "costs.read";
+export const PERMISSION_COSTS_CALCULATE = "costs.calculate";
+export const PERMISSION_COSTS_MANAGE = "costs.manage";
 
 export const ROLE_ADMINISTRATOR = "Administrador";
 export const ROLE_SALES = "Ventas";
