@@ -50,7 +50,7 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 | 4 | Cotizaciones, pedidos y pagos | RF-055–RF-080; RF-022–RF-024 | Cotizaciones y PDF, conversión a pedido, descuentos, pagos manuales y saldo derivado de pagos funcionan de extremo a extremo. | Verificada en local: API, PDF, conversión, pagos, historial y UI Comercial |
 | 5 | Producción y calidad | RF-081–RF-099 | Trabajos de producción, impresora, historial de estados/tiempos y aprobación o rechazo de calidad quedan trazables. | Verificada en local: API, FIFO al iniciar, calidad, cierre y UI Taller |
 | 6 | Productos terminados y entregas | RF-100–RF-110 | Existencias terminadas y entregas se registran con sus artículos, movimientos e historial; el flujo impide entregar cantidades no disponibles. | Pendiente; confirmar resolución del inventario terminado |
-| 7 | Endurecimiento y lanzamiento | RNF-005–RNF-014 y flujos críticos | Pruebas integrales, seguridad, respaldos y despliegue documentados y verificados. | Pendiente |
+| 7 | Endurecimiento y lanzamiento | RNF-005–RNF-014 y flujos críticos | Pruebas integrales, seguridad, respaldos y despliegue documentados y verificados. | Verificada en local: guard de producción, cabeceras, respaldo/restauración, flujo crítico hasta calidad, docs y workflow; parcial HTTPS real y cron de respaldos |
 
 **Regla de avance:** “En curso” requiere una tarea iniciada; “Entregada” requiere evidencia de aceptación y verificaciones de todos los requisitos de la fase. Si queda una integración pendiente —como el envío real de RF-008— se reporta como parcial, no como entregada.
 

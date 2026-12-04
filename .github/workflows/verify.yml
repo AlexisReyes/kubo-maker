@@ -1,0 +1,48 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: kubo_maker
+          POSTGRES_USER: kubo_maker
+          POSTGRES_PASSWORD: kubo_maker_local_only
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U kubo_maker -d kubo_maker"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://kubo_maker:kubo_maker_local_only@127.0.0.1:5433/kubo_maker
+      BETTER_AUTH_SECRET: ci-better-auth-secret-with-32chars-min
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      WEB_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
+      API_URL: http://127.0.0.1:4000
+      KUBO_STORAGE_DIR: /tmp/kubo-maker-ci-storage
+      KUBO_BUSINESS_TIMEZONE: America/Mexico_City
+      KUBO_ADMIN_EMAIL: admin@kubo.test
+      KUBO_ADMIN_PASSWORD: administrator-password
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run verify
+        env:
+          KUBO_DB_MODE: tcp

@@ -36,3 +36,52 @@ export function formatBusinessDateTime(at: Date, timeZone = businessTimeZone()):
     timeStyle: "short",
   }).format(at);
 }
+
+export function businessDayBounds(date: string, timeZone = businessTimeZone()): { gte: Date; lt: Date } {
+  return {
+    gte: zonedMidnightUtc(date, timeZone),
+    lt: zonedMidnightUtc(nextCalendarDate(date), timeZone),
+  };
+}
+
+function nextCalendarDate(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+}
+
+function zonedMidnightUtc(date: string, timeZone: string): Date {
+  const utcGuess = new Date(`${date}T00:00:00.000Z`);
+  let instant = utcGuess;
+  // The first offset can be wrong when the guess crosses a DST boundary.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    instant = new Date(utcGuess.getTime() - zoneOffsetMilliseconds(instant, timeZone));
+  }
+  return instant;
+}
+
+function zoneOffsetMilliseconds(instant: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(instant);
+  const read = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  let year = Number(read("year"));
+  let month = Number(read("month"));
+  let day = Number(read("day"));
+  let hour = Number(read("hour"));
+  if (hour === 24) {
+    hour = 0;
+    const rolled = new Date(Date.UTC(year, month - 1, day + 1));
+    year = rolled.getUTCFullYear();
+    month = rolled.getUTCMonth() + 1;
+    day = rolled.getUTCDate();
+  }
+  const zonedAsUtc = Date.UTC(year, month - 1, day, hour, Number(read("minute")), Number(read("second")));
+  return zonedAsUtc - instant.getTime();
+}

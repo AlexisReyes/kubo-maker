@@ -1,4 +1,7 @@
 export {
+  EXAMPLE_BETTER_AUTH_SECRET,
+  EXAMPLE_DEPLOYMENT_BETTER_AUTH_SECRET,
+  LOCAL_DATABASE_PASSWORD,
   LOCKOUT_DURATION_MS,
   LOCKOUT_THRESHOLD,
   PASSWORD_MIN_LENGTH,
@@ -29,15 +32,17 @@ export {
   ROLE_PRODUCTION,
   ROLE_SALES,
   SESSION_IDLE_MS,
+  assertProductionConfig,
   clearedLoginFailures,
   hasPermission,
   isLocked,
   isSessionIdle,
   nextFailedLogin,
   passwordMeetsPolicy,
+  productionSecurityHeaders,
 } from "./security-policy";
 
-export type { LockState, ProductType } from "./security-policy";
+export type { LockState, ProductType, ProductionConfigInput, SecurityHeaders } from "./security-policy";
 
 export {
   DISCOUNT_FIXED,

@@ -14,6 +14,7 @@
 
 ## Verification
 
-- From the root: `npm run lint` (Biome lint; formatting is disabled), `npm run typecheck`, `npm test`, and `npm run build`.
-- `npm test` covers `shared`, `database`, and `api`; there is no web test script. Database tests need the Compose database and create/truncate the dedicated `kubo_maker_seed_test` database.
+- From the root: `npm run verify` (lint, typecheck, test), or the individual `npm run lint` (Biome lint; formatting is disabled), `npm run typecheck`, `npm test`, and `npm run build`.
+- `npm test` covers `shared`, `database`, and `api`; there is no web test script. Database tests need the Compose database and create/truncate dedicated databases such as `kubo_maker_seed_test`.
 - Package test scripts build before running Node's test runner. For one shared test: `npm run build --workspace @kubo-maker/shared && node --test packages/shared/test/costing.test.mjs`.
+- Production startup enforces HTTPS cookies, non-local secrets/storage, and `API_LISTEN_HOST=127.0.0.1`. Deployment contract: `docs/despliegue.md`. Backup/restore: `npm run backup` / `npm run restore` via Compose `pg_dump`.

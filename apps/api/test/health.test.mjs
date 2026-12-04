@@ -18,8 +18,9 @@ before(async () => {
     imports: [AppModule],
   }).compile();
 
+  const { configureApplication } = require("../dist/app.setup.js");
   app = moduleRef.createNestApplication();
-  app.setGlobalPrefix("api/v1");
+  configureApplication(app);
   await app.listen(0, "127.0.0.1");
 });
 
@@ -35,4 +36,7 @@ test("GET /api/v1/health returns an ok status", async () => {
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: "ok" });
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
 });

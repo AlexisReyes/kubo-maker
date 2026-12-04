@@ -16,7 +16,10 @@
     "dev:api": "npm run start:dev --workspace @kubo-maker/api",
     "dev:web": "npm run dev --workspace @kubo-maker/web",
     "db:migrate": "npm run migrate --workspace @kubo-maker/database",
-    "db:seed": "npm run seed --workspace @kubo-maker/database"
+    "db:seed": "npm run seed --workspace @kubo-maker/database",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "verify": "npm run lint && npm run typecheck && npm test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

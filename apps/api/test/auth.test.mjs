@@ -460,3 +460,84 @@ test("GET /api/v1/health returns an ok status", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(response.payload, { status: "ok" });
 });
+
+test("audit logs are paginated newest first and filter by action, entity, and business date", async () => {
+  process.env.KUBO_BUSINESS_TIMEZONE = "America/Mexico_City";
+  const admin = await adminLogin();
+  await prisma.auditLog.createMany({
+    data: [
+      {
+        action: "page.audit.sample",
+        entityType: "Widget",
+        createdAt: new Date("2026-01-02T05:30:00.000Z"),
+      },
+      {
+        action: "page.audit.sample",
+        entityType: "Widget",
+        createdAt: new Date("2026-01-02T06:30:00.000Z"),
+      },
+      {
+        action: "page.audit.sample",
+        entityType: "Gadget",
+        createdAt: new Date("2026-01-03T05:30:00.000Z"),
+      },
+    ],
+  });
+
+  const newest = await request("/api/v1/audit-logs?action=page.audit.sample&limit=2&offset=0", {
+    cookies: admin.cookies,
+  });
+  assert.equal(newest.status, 200, JSON.stringify(newest.payload));
+  assert.equal(newest.payload.total, 3);
+  assert.deepEqual(
+    newest.payload.events.map((event) => event.createdAt),
+    ["2026-01-03T05:30:00.000Z", "2026-01-02T06:30:00.000Z"],
+  );
+
+  const oldest = await request("/api/v1/audit-logs?action=page.audit.sample&limit=2&offset=2", {
+    cookies: admin.cookies,
+  });
+  assert.equal(oldest.status, 200, JSON.stringify(oldest.payload));
+  assert.equal(oldest.payload.total, 3);
+  assert.deepEqual(
+    oldest.payload.events.map((event) => event.createdAt),
+    ["2026-01-02T05:30:00.000Z"],
+  );
+
+  const byEntity = await request(
+    "/api/v1/audit-logs?action=page.audit.sample&entityType=Gadget&limit=20",
+    { cookies: admin.cookies },
+  );
+  assert.equal(byEntity.status, 200, JSON.stringify(byEntity.payload));
+  assert.equal(byEntity.payload.total, 1);
+  assert.equal(byEntity.payload.events[0].entityType, "Gadget");
+
+  const byDate = await request("/api/v1/audit-logs?action=page.audit.sample&date=2026-01-02&limit=20", {
+    cookies: admin.cookies,
+  });
+  assert.equal(byDate.status, 200, JSON.stringify(byDate.payload));
+  assert.equal(byDate.payload.total, 2);
+  assert.deepEqual(
+    byDate.payload.events.map((event) => event.entityType),
+    ["Gadget", "Widget"],
+  );
+  assert.equal(byDate.payload.actions.includes("page.audit.sample"), true);
+  assert.equal(byDate.payload.entityTypes.includes("Widget"), true);
+  assert.equal(byDate.payload.entityTypes.includes("Gadget"), true);
+
+  const previousDay = await request(
+    "/api/v1/audit-logs?action=page.audit.sample&date=2026-01-01&limit=20",
+    { cookies: admin.cookies },
+  );
+  assert.equal(previousDay.status, 200, JSON.stringify(previousDay.payload));
+  assert.equal(previousDay.payload.total, 1);
+  assert.equal(previousDay.payload.events[0].createdAt, "2026-01-02T05:30:00.000Z");
+
+  const invalidDate = await request("/api/v1/audit-logs?date=2026-13-40", { cookies: admin.cookies });
+  assert.equal(invalidDate.status, 400);
+  assert.equal(invalidDate.payload.code, "validation");
+
+  const invalidLimit = await request("/api/v1/audit-logs?limit=0", { cookies: admin.cookies });
+  assert.equal(invalidLimit.status, 400);
+  assert.equal(invalidLimit.payload.code, "validation");
+});

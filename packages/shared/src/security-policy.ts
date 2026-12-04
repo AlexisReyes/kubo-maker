@@ -77,3 +77,99 @@ export function isSessionIdle(lastActivityAt: Date, now: Date): boolean {
 export function hasPermission(permissions: readonly string[], permission: string): boolean {
   return permissions.includes(permission);
 }
+
+export const EXAMPLE_BETTER_AUTH_SECRET = "replace-with-at-least-32-random-characters";
+export const EXAMPLE_DEPLOYMENT_BETTER_AUTH_SECRET = "REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS";
+export const LOCAL_DATABASE_PASSWORD = "kubo_maker_local_only";
+
+const FORBIDDEN_BETTER_AUTH_SECRETS = new Set([
+  EXAMPLE_BETTER_AUTH_SECRET,
+  EXAMPLE_DEPLOYMENT_BETTER_AUTH_SECRET,
+]);
+
+export type ProductionConfigInput = {
+  nodeEnv?: string;
+  cookieSecure?: string;
+  betterAuthUrl?: string;
+  betterAuthSecret?: string;
+  databaseUrl?: string;
+  storageDir?: string;
+  webOrigins?: string;
+  apiListenHost?: string;
+};
+
+export type SecurityHeaders = {
+  "X-Content-Type-Options": string;
+  "Referrer-Policy": string;
+  "X-Frame-Options": string;
+  "Strict-Transport-Security"?: string;
+};
+
+function originHostIsLocal(origin: string): boolean {
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === "localhost" || hostname === "127.0.0.1";
+  } catch {
+    return true;
+  }
+}
+
+export function assertProductionConfig(env: ProductionConfigInput): void {
+  if (env.nodeEnv !== "production") {
+    return;
+  }
+
+  const failures: string[] = [];
+
+  if (env.cookieSecure !== "true") {
+    failures.push("COOKIE_SECURE must be true");
+  }
+
+  if (!env.betterAuthUrl?.startsWith("https://") || originHostIsLocal(env.betterAuthUrl)) {
+    failures.push("BETTER_AUTH_URL must use a non-local https:// origin");
+  }
+
+  const secret = env.betterAuthSecret?.trim() ?? "";
+  if (secret.length < 32 || FORBIDDEN_BETTER_AUTH_SECRETS.has(secret)) {
+    failures.push("BETTER_AUTH_SECRET must be a non-example secret of at least 32 characters");
+  }
+
+  if (!env.databaseUrl?.trim() || env.databaseUrl.includes(LOCAL_DATABASE_PASSWORD)) {
+    failures.push("DATABASE_URL must not use the local development password");
+  }
+
+  const storageDir = env.storageDir?.trim() ?? "";
+  if (!storageDir.startsWith("/") || storageDir === "/tmp" || storageDir.startsWith("/tmp/")) {
+    failures.push("KUBO_STORAGE_DIR must be an absolute path outside /tmp");
+  }
+
+  const origins = (env.webOrigins ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+  if (origins.length === 0 || origins.some(originHostIsLocal)) {
+    failures.push("WEB_ORIGINS must list non-local HTTPS origins");
+  } else if (origins.some((origin) => !origin.startsWith("https://"))) {
+    failures.push("WEB_ORIGINS must list non-local HTTPS origins");
+  }
+
+  if (env.apiListenHost !== "127.0.0.1") {
+    failures.push("API_LISTEN_HOST must be 127.0.0.1");
+  }
+
+  if (failures.length > 0) {
+    throw new Error(`Unsafe production configuration: ${failures.join("; ")}`);
+  }
+}
+
+export function productionSecurityHeaders(nodeEnv = process.env.NODE_ENV): SecurityHeaders {
+  const headers: SecurityHeaders = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+  };
+  if (nodeEnv === "production") {
+    headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+  }
+  return headers;
+}
