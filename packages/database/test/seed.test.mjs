@@ -64,7 +64,10 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "costs.read",
     "customers.manage",
     "customers.read",
+    "deliveries.manage",
+    "deliveries.read",
     "discounts.apply",
+    "finished_inventory.read",
     "inventory.manage",
     "inventory.read",
     "orders.read",
@@ -76,7 +79,7 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "quotes.read",
     "users.manage",
   ]);
-  assert.equal(await prisma.rolePermission.count(), 38);
+  assert.equal(await prisma.rolePermission.count(), 46);
   assert.equal(await prisma.user.count(), 1);
   assert.equal(await prisma.account.count(), 1);
 
@@ -101,7 +104,10 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "costs.read",
     "customers.manage",
     "customers.read",
+    "deliveries.manage",
+    "deliveries.read",
     "discounts.apply",
+    "finished_inventory.read",
     "inventory.manage",
     "inventory.read",
     "orders.read",
@@ -122,7 +128,10 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "costs.read",
     "customers.manage",
     "customers.read",
+    "deliveries.manage",
+    "deliveries.read",
     "discounts.apply",
+    "finished_inventory.read",
     "inventory.read",
     "orders.read",
     "payments.manage",
@@ -139,6 +148,8 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
   assert.deepEqual(production, [
     "catalog.read",
     "costs.read",
+    "deliveries.read",
+    "finished_inventory.read",
     "inventory.manage",
     "inventory.read",
     "production.manage",

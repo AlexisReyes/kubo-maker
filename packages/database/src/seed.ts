@@ -16,6 +16,9 @@ import {
   PERMISSION_ORDERS_READ,
   PERMISSION_PAYMENTS_MANAGE,
   PERMISSION_PAYMENTS_READ,
+  PERMISSION_DELIVERIES_MANAGE,
+  PERMISSION_DELIVERIES_READ,
+  PERMISSION_FINISHED_INVENTORY_READ,
   PERMISSION_PRODUCTION_MANAGE,
   PERMISSION_PRODUCTION_READ,
   PERMISSION_QUOTES_MANAGE,
@@ -119,6 +122,18 @@ const PERMISSIONS = [
     key: PERMISSION_PRODUCTION_MANAGE,
     description: "Operar trabajos de producción y registrar control de calidad.",
   },
+  {
+    key: PERMISSION_FINISHED_INVENTORY_READ,
+    description: "Consultar existencias e historial de productos terminados.",
+  },
+  {
+    key: PERMISSION_DELIVERIES_READ,
+    description: "Consultar entregas y pedidos listos para entrega.",
+  },
+  {
+    key: PERMISSION_DELIVERIES_MANAGE,
+    description: "Registrar entregas y sus salidas de inventario.",
+  },
 ] as const;
 
 const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
@@ -142,6 +157,9 @@ const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
     PERMISSION_DISCOUNTS_APPLY,
     PERMISSION_PRODUCTION_READ,
     PERMISSION_PRODUCTION_MANAGE,
+    PERMISSION_FINISHED_INVENTORY_READ,
+    PERMISSION_DELIVERIES_READ,
+    PERMISSION_DELIVERIES_MANAGE,
   ],
   [ROLE_SALES]: [
     PERMISSION_CATALOG_READ,
@@ -157,6 +175,9 @@ const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
     PERMISSION_PAYMENTS_MANAGE,
     PERMISSION_DISCOUNTS_APPLY,
     PERMISSION_PRODUCTION_READ,
+    PERMISSION_FINISHED_INVENTORY_READ,
+    PERMISSION_DELIVERIES_READ,
+    PERMISSION_DELIVERIES_MANAGE,
   ],
   [ROLE_PRODUCTION]: [
     PERMISSION_CATALOG_READ,
@@ -165,6 +186,8 @@ const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
     PERMISSION_COSTS_READ,
     PERMISSION_PRODUCTION_READ,
     PERMISSION_PRODUCTION_MANAGE,
+    PERMISSION_FINISHED_INVENTORY_READ,
+    PERMISSION_DELIVERIES_READ,
   ],
 };
 

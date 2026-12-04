@@ -61,6 +61,8 @@ model User {
   closedProductionOrders ProductionOrder[] @relation("ProductionOrderClosedBy")
   productionJobEvents    ProductionJobEvent[]
   qualityChecks          QualityCheck[]
+  finishedInventoryMovements FinishedInventoryMovement[]
+  deliveries                 Delivery[]
 
   @@index([roleId])
   @@map("users")
@@ -164,6 +166,7 @@ model Product {
   costCalculations CostCalculation[]
   quoteItems       QuoteItem[]
   orderItems       OrderItem[]
+  finishedInventoryMovements FinishedInventoryMovement[]
 
   @@index([categoryId])
   @@index([name])
@@ -187,6 +190,7 @@ model ProductVariant {
   costCalculations CostCalculation[]
   quoteItems       QuoteItem[]
   orderItems       OrderItem[]
+  finishedInventoryMovements FinishedInventoryMovement[]
 
   @@index([productId])
   @@map("product_variants")
@@ -487,6 +491,7 @@ model Order {
   items            OrderItem[]
   payments         Payment[]
   productionOrder  ProductionOrder?
+  deliveries       Delivery[]
 
   @@index([customerId])
   @@index([status])
@@ -514,6 +519,8 @@ model OrderItem {
   product              Product?        @relation(fields: [productId], references: [id], onDelete: Restrict)
   variant              ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
   productionJobs       ProductionJob[]
+  finishedInventoryMovements FinishedInventoryMovement[]
+  deliveryItems        DeliveryItem[]
 
   @@index([orderId])
   @@map("order_items")
@@ -603,6 +610,7 @@ model QualityCheck {
   checkedAt       DateTime      @map("checked_at") @db.Timestamptz(6)
   productionJob   ProductionJob @relation(fields: [productionJobId], references: [id], onDelete: Restrict)
   user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  finishedInventoryMovements FinishedInventoryMovement[]
 
   @@map("quality_checks")
 }
@@ -632,4 +640,60 @@ model CostAdditionalItem {
   calculation       CostCalculation @relation(fields: [costCalculationId], references: [id], onDelete: Cascade)
 
   @@map("cost_additional_items")
+}
+
+model Delivery {
+  id                String         @id @default(uuid()) @db.Uuid
+  orderId           String         @map("order_id") @db.Uuid
+  deliveryType      String         @map("delivery_type") @db.VarChar(30)
+  status            String         @db.VarChar(30)
+  responsibleUserId String         @map("responsible_user_id") @db.Uuid
+  deliveredAt       DateTime       @map("delivered_at") @db.Timestamptz(6)
+  notes             String?
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  order             Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  responsible       User           @relation(fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  items             DeliveryItem[]
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("deliveries")
+}
+
+model DeliveryItem {
+  id                         String                       @id @default(uuid()) @db.Uuid
+  deliveryId                 String                       @map("delivery_id") @db.Uuid
+  orderItemId                String                       @map("order_item_id") @db.Uuid
+  quantity                   Decimal                      @db.Decimal(14, 4)
+  delivery                   Delivery                     @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  orderItem                  OrderItem                    @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  finishedInventoryMovements FinishedInventoryMovement[]
+
+  @@index([deliveryId])
+  @@index([orderItemId])
+  @@map("delivery_items")
+}
+
+model FinishedInventoryMovement {
+  id             String        @id @default(uuid()) @db.Uuid
+  productId      String?       @map("product_id") @db.Uuid
+  variantId      String?       @map("variant_id") @db.Uuid
+  orderItemId    String?       @map("order_item_id") @db.Uuid
+  movementType   String        @map("movement_type") @db.VarChar(30)
+  quantity       Decimal       @db.Decimal(14, 4)
+  deliveryItemId String?       @map("delivery_item_id") @db.Uuid
+  qualityCheckId String?       @map("quality_check_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  product        Product?      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant        ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  orderItem      OrderItem?    @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  deliveryItem   DeliveryItem? @relation(fields: [deliveryItemId], references: [id], onDelete: Restrict)
+  qualityCheck   QualityCheck? @relation(fields: [qualityCheckId], references: [id], onDelete: Restrict)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([productId, variantId])
+  @@index([orderItemId])
+  @@index([createdAt])
+  @@map("finished_inventory_movements")
 }
