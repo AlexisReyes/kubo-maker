@@ -10,7 +10,7 @@ Requirements: Node.js 24, npm, and Docker Compose. The Compose file starts Postg
 2. Copy `.env.example` to `.env` and set `BETTER_AUTH_SECRET` to a random value of at least 32 characters (`npx auth@latest secret` works). Keep `BETTER_AUTH_URL` at `http://127.0.0.1:3000` for local HTTP. Set `KUBO_STORAGE_DIR` to a writable local directory for product photographs.
 3. Start PostgreSQL with `docker compose up -d db`.
 4. Apply migrations with `DATABASE_URL=postgresql://kubo_maker:kubo_maker_local_only@127.0.0.1:5433/kubo_maker npm run db:migrate`.
-5. Seed roles and the first administrator. Set `KUBO_ADMIN_EMAIL`, `KUBO_ADMIN_PASSWORD` (at least 10 characters), and optionally `KUBO_ADMIN_NAME`, then run `npm run db:seed`. The seed does not create a default password.
+5. Seed roles and the first administrator. Set `KUBO_ADMIN_EMAIL`, `KUBO_ADMIN_PASSWORD` (at least 10 characters), and optionally `KUBO_ADMIN_NAME`, then run `npm run db:seed`. The seed does not create a default password. Set `KUBO_BUSINESS_TIMEZONE` (for example `America/Mexico_City`) so quote validity and printed dates use the business calendar.
 6. Start the API with `npm run dev:api`.
 7. Start the web application with `npm run dev:web`.
 

@@ -22,6 +22,12 @@ export class LocalObjectStorage implements ObjectStorage {
     await writeFile(absolutePath, bytes, { flag: "wx" });
   }
 
+  async putReplace(storageKey: string, bytes: Buffer): Promise<void> {
+    const absolutePath = this.resolve(storageKey);
+    await mkdir(path.dirname(absolutePath), { recursive: true });
+    await writeFile(absolutePath, bytes);
+  }
+
   resolve(storageKey: string): string {
     if (!storageKey || storageKey.includes("\0") || path.isAbsolute(storageKey)) {
       throw apiError("bad_request", "validation", "Storage key is invalid.");

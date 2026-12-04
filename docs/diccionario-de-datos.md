@@ -86,6 +86,8 @@ Permisos fundación: `users.manage` y `audit.read` (solo Administrador).
 
 Permisos de catálogo y clientes: `catalog.read` (Administrador, Ventas, Producción), `catalog.manage` (Administrador), `customers.read` y `customers.manage` (Administrador y Ventas). Quien tiene `*.manage` también recibe el `*.read` correspondiente.
 
+Permisos comerciales: `quotes.read`, `quotes.manage`, `orders.read`, `payments.read`, `payments.manage` y `discounts.apply` para Administrador y Ventas. Producción no los recibe.
+
 ### Tabla: role_permissions
 
 | Campo | Tipo | Restricciones |
@@ -389,7 +391,7 @@ Exactamente uno de `product_id` o `variant_id`.
 | id | UUID | PK |
 | product_id | UUID | FK products, NULL |
 | variant_id | UUID | FK product_variants, NULL |
-| quote_item_id | UUID | NULL, sin FK hasta existir quote_items |
+| quote_item_id | UUID | FK quote_items, NULL |
 | printer_id | UUID | FK printers, NULL |
 | settings_snapshot | JSONB | NOT NULL |
 | material_cost | NUMERIC(14,2) | NOT NULL |
@@ -418,6 +420,16 @@ El cálculo conserva parámetros y resultados, incluidos los costos unitarios FI
 
 ## 7. Cotizaciones y pedidos
 
+### Tabla: document_sequences
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| key | VARCHAR(50) | PK |
+| next_value | INTEGER | NOT NULL, >= 1 |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+Claves iniciales: `quotes` y `orders`. El siguiente folio se obtiene bloqueando la fila (`FOR UPDATE`) e incrementando `next_value`. Formato: `COT-000001` y `PED-000001`.
+
 ### Tabla: quotes
 
 | Campo | Tipo | Restricciones |
@@ -428,11 +440,18 @@ El cálculo conserva parámetros y resultados, incluidos los costos unitarios FI
 | user_id | UUID | FK users |
 | status | VARCHAR(30) | NOT NULL |
 | subtotal | NUMERIC(14,2) | NOT NULL |
+| discount_type | VARCHAR(20) | NULL |
+| discount_value | NUMERIC(14,4) | NULL |
 | discount_amount | NUMERIC(14,2) | DEFAULT 0 |
+| discount_reason | TEXT | NULL |
 | total | NUMERIC(14,2) | NOT NULL |
 | valid_until | DATE | NULL |
 | notes | TEXT | NULL |
+| pdf_storage_key | TEXT | NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+Estados: `DRAFT`, `SENT`, `ACCEPTED`, `REJECTED`, `EXPIRED`. Solo `DRAFT` se edita. `valid_until` es obligatorio para enviar. El descuento de documento no se prorratea entre partidas: `total = subtotal − discount_amount`. Tipos de descuento: `PERCENT` y `FIXED`. `10` en porcentaje significa 10%.
 
 ### Tabla: quote_items
 
@@ -443,10 +462,20 @@ El cálculo conserva parámetros y resultados, incluidos los costos unitarios FI
 | product_id | UUID | FK products, NULL |
 | variant_id | UUID | FK product_variants, NULL |
 | description | TEXT | NOT NULL |
+| sku_snapshot | VARCHAR(100) | NULL |
 | quantity | NUMERIC(14,4) | NOT NULL |
 | unit_price | NUMERIC(14,2) | NOT NULL |
+| discount_type | VARCHAR(20) | NULL |
+| discount_value | NUMERIC(14,4) | NULL |
+| discount_amount | NUMERIC(14,2) | DEFAULT 0 |
+| discount_reason | TEXT | NULL |
 | line_total | NUMERIC(14,2) | NOT NULL |
 | is_custom | BOOLEAN | DEFAULT FALSE |
+| cost_input | JSONB | NULL |
+| sort_order | INTEGER | DEFAULT 0 |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+`cost_input` guarda la receta (impresora, horas, materiales y adicionales) para la vista previa y para persistir el cálculo al enviar. Una partida personalizada exige receta; una de catálogo puede usar solo el precio vigente. El precio ofrecido (`unit_price`) puede apartarse del sugerido.
 
 ### Tabla: orders
 
@@ -458,12 +487,18 @@ El cálculo conserva parámetros y resultados, incluidos los costos unitarios FI
 | quote_id | UUID | FK quotes, NULL |
 | status | VARCHAR(30) | NOT NULL |
 | subtotal | NUMERIC(14,2) | NOT NULL |
+| discount_type | VARCHAR(20) | NULL |
+| discount_value | NUMERIC(14,4) | NULL |
 | discount_amount | NUMERIC(14,2) | DEFAULT 0 |
+| discount_reason | TEXT | NULL |
 | total | NUMERIC(14,2) | NOT NULL |
-| delivery_name | VARCHAR(200) | NULL |
+| delivery_name | VARCHAR(200) | NOT NULL |
 | delivery_phone | VARCHAR(30) | NULL |
-| delivery_address | JSONB | NULL |
+| delivery_address | JSONB | NOT NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+Estado de esta fase: `OPEN`. `quote_id` es único cuando no es nulo (índice único parcial). La dirección de entrega es fotografía histórica (`line1`, `line2`, `city`, `state`, `postalCode`, `notes`). El saldo no se almacena; se deriva de los pagos.
 
 ### Tabla: order_items
 
@@ -477,7 +512,14 @@ El cálculo conserva parámetros y resultados, incluidos los costos unitarios FI
 | sku_snapshot | VARCHAR(100) | NULL |
 | quantity | NUMERIC(14,4) | NOT NULL |
 | unit_price | NUMERIC(14,2) | NOT NULL |
+| discount_type | VARCHAR(20) | NULL |
+| discount_value | NUMERIC(14,4) | NULL |
+| discount_amount | NUMERIC(14,2) | DEFAULT 0 |
+| discount_reason | TEXT | NULL |
 | line_total | NUMERIC(14,2) | NOT NULL |
+| is_custom | BOOLEAN | DEFAULT FALSE |
+| sort_order | INTEGER | DEFAULT 0 |
+| created_at | TIMESTAMPTZ | NOT NULL |
 
 Los detalles del pedido conservarán una fotografía de la información comercial para no depender de cambios posteriores en el catálogo.
 
@@ -493,7 +535,7 @@ Los detalles del pedido conservarán una fotografía de la información comercia
 | order_id | UUID | FK orders |
 | user_id | UUID | FK users |
 | payment_method | VARCHAR(30) | NOT NULL |
-| amount | NUMERIC(14,2) | NOT NULL |
+| amount | NUMERIC(14,2) | NOT NULL, > 0 |
 | paid_at | TIMESTAMPTZ | NOT NULL |
 | reference | VARCHAR(150) | NULL |
 | notes | TEXT | NULL |
@@ -501,7 +543,7 @@ Los detalles del pedido conservarán una fotografía de la información comercia
 
 Métodos: CASH, BANK_TRANSFER y CARD.
 
-Los pagos serán registros independientes. El saldo del pedido se calculará a partir del total y los pagos aplicables, sin depender de un saldo capturado manualmente.
+Los pagos serán registros independientes e inmutables. El saldo del pedido se calculará a partir del total y los pagos aplicables, sin depender de un saldo capturado manualmente. La cobertura derivada es `UNPAID`, `PARTIAL` o `PAID`.
 
 ---
 
@@ -526,13 +568,18 @@ Los pagos serán registros independientes. El saldo del pedido se calculará a p
 | id | UUID | PK |
 | production_order_id | UUID | FK production_orders |
 | order_item_id | UUID | FK order_items |
-| printer_id | UUID | FK printers |
+| printer_id | UUID | FK printers, NULL hasta asignar |
+| replaces_job_id | UUID | FK production_jobs, NULL; reimpresión del trabajo fallido o rechazado |
 | status | VARCHAR(30) | NOT NULL |
 | estimated_hours | NUMERIC(10,2) | NULL |
 | actual_hours | NUMERIC(10,2) | NULL |
-| started_at | TIMESTAMPTZ | NULL |
+| started_at | TIMESTAMPTZ | NULL; primer inicio, inmutable |
 | finished_at | TIMESTAMPTZ | NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
+
+Estados: PENDING, SCHEDULED, IN_PRODUCTION, PAUSED, FINISHED, FAILED, CANCELLED.
+
+La orden de fabricación usa OPEN y CLOSED. Folios `OF-` vía `document_sequences` clave `production_orders`.
 
 ### Tabla: production_job_events
 
@@ -677,10 +724,8 @@ Crear índices para:
 - Confirmación independiente del inventario de productos terminados.
 - Venta directa sin cotización previa.
 - Política de pedidos y trabajos cancelados en el MVP.
-- Tratamiento de descuentos y su distribución entre partidas.
-- Estrategia de almacenamiento de PDFs. Las fotografías del catálogo usan almacenamiento local en la fase 2.
-- Configuración de zona horaria del negocio.
-- Política de numeración de folios.
+
+Resuelto en la fase 4: descuentos por partida y documento sin prorrateo; PDF local en `KUBO_STORAGE_DIR`; zona `KUBO_BUSINESS_TIMEZONE`; folios `COT-/PED-` vía `document_sequences`.
 
 
 

@@ -205,31 +205,49 @@ erDiagram
         datetime created_at
     }
 
+    DOCUMENT_SEQUENCES {
+        string key PK
+        int next_value
+    }
+
     QUOTES {
         uuid id PK
+        string folio
         uuid customer_id FK
         uuid user_id FK
         string status
+        decimal subtotal
+        decimal discount_amount
         decimal total
-        datetime valid_until
+        date valid_until
+        string pdf_storage_key
     }
 
     QUOTE_ITEMS {
         uuid id PK
         uuid quote_id FK
         uuid product_id FK
+        uuid variant_id FK
         string description
         decimal quantity
         decimal unit_price
+        decimal discount_amount
+        decimal line_total
+        boolean is_custom
+        json cost_input
     }
 
     ORDERS {
         uuid id PK
+        string folio
         uuid customer_id FK
         uuid quote_id FK
         string status
+        decimal subtotal
+        decimal discount_amount
         decimal total
-        decimal balance
+        string delivery_name
+        json delivery_address
     }
 
     ORDER_ITEMS {
@@ -237,15 +255,18 @@ erDiagram
         uuid order_id FK
         uuid product_id FK
         uuid variant_id FK
+        string description_snapshot
         decimal quantity
         decimal unit_price
+        decimal discount_amount
+        decimal line_total
     }
 
     PAYMENTS {
         uuid id PK
         uuid order_id FK
         uuid user_id FK
-        string method
+        string payment_method
         decimal amount
         datetime paid_at
     }
@@ -283,9 +304,12 @@ erDiagram
 
     PRODUCTION_ORDERS {
         uuid id PK
+        string folio
         uuid order_id FK
         string status
         datetime created_at
+        datetime closed_at
+        uuid closed_by FK
     }
 
     PRODUCTION_JOBS {
@@ -293,17 +317,31 @@ erDiagram
         uuid production_order_id FK
         uuid order_item_id FK
         uuid printer_id FK
+        uuid replaces_job_id FK
         string status
         decimal estimated_hours
         decimal actual_hours
+        datetime started_at
+        datetime finished_at
+    }
+
+    PRODUCTION_JOB_EVENTS {
+        uuid id PK
+        uuid production_job_id FK
+        string previous_status
+        string new_status
+        uuid user_id FK
+        datetime occurred_at
+        string notes
     }
 
     MATERIAL_CONSUMPTIONS {
         uuid id PK
         uuid production_job_id FK
         uuid material_lot_id FK
-        decimal grams
+        decimal quantity_g
         decimal unit_cost_snapshot
+        decimal total_cost_snapshot
     }
 
     QUALITY_CHECKS {
@@ -312,13 +350,14 @@ erDiagram
         uuid user_id FK
         string result
         string observations
+        datetime checked_at
     }
 
     COST_CALCULATIONS {
         uuid id PK
         uuid product_id FK
         uuid variant_id FK
-        uuid quote_item_id
+        uuid quote_item_id FK
         uuid printer_id FK
         json settings_snapshot
         decimal material_cost
@@ -377,7 +416,7 @@ Al consumir material, el sistema utilizará primero el lote más antiguo con exi
 
 Los movimientos de inventario serán históricos y no deberán eliminarse físicamente.
 B. Costos históricos
-El diagrama deja de resumir máquina en un solo importe. Electricidad, mantenimiento y depreciación se guardan por separado, como el diccionario. `quote_item_id` no tiene llave foránea hasta que existan las cotizaciones.
+El diagrama deja de resumir máquina en un solo importe. Electricidad, mantenimiento y depreciación se guardan por separado, como el diccionario. `quote_item_id` referencia `quote_items` desde la fase 4.
 Cada cálculo de costos conservará una fotografía de:
 - Precio de los materiales.
 - Tarifa eléctrica.
@@ -426,10 +465,9 @@ Autenticación	Sesiones seguras
 Infraestructura	Docker
 
 5. Aspectos pendientes de cerrar en el modelo
-Hay cuatro aspectos que no debemos asumir como decisiones aprobadas todavía:
 1. Inventario terminado: su inclusión fue propuesta, pero no recibimos una aprobación explícita de la pregunta 243.
 2. Ventas directas: falta definir si se podrán registrar ventas sin cotización previa.
-3. Direcciones de entrega: debemos definir cómo guardar la dirección histórica del pedido.
-4. Historial de estados: debemos asegurar que cotizaciones, pedidos, pagos y trabajos de producción tengan trazabilidad suficiente.
+3. Direcciones de entrega: resuelto en fase 4 como fotografía en el pedido (`delivery_name`, `delivery_phone`, `delivery_address`).
+4. Historial de estados: cotizaciones y pedidos usan `audit_logs`; pagos son inmutables; producción conserva su historial propio.
 
 

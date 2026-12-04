@@ -6,6 +6,7 @@ export type StoredObject = {
 
 export type ObjectStorage = {
   put(storageKey: string, bytes: Buffer): Promise<void>;
+  putReplace(storageKey: string, bytes: Buffer): Promise<void>;
   resolve(storageKey: string): string;
   delete(storageKey: string): Promise<void>;
 };

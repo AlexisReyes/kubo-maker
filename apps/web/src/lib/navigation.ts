@@ -34,6 +34,14 @@ export const PANEL_NAV: NavGroup[] = [
     items: [{ id: "customers", label: "Clientes", href: "/panel/customers", permission: "customers.read" }],
   },
   {
+    id: "commerce",
+    label: "Comercial",
+    items: [
+      { id: "quotes", label: "Cotizaciones", href: "/panel/quotes", permission: "quotes.read" },
+      { id: "orders", label: "Pedidos", href: "/panel/orders", permission: "orders.read" },
+    ],
+  },
+  {
     id: "inventory-costs",
     label: "Inventario y costos",
     items: [
@@ -47,6 +55,11 @@ export const PANEL_NAV: NavGroup[] = [
         permission: "costs.calculate",
       },
     ],
+  },
+  {
+    id: "production",
+    label: "Producción",
+    items: [{ id: "production", label: "Taller", href: "/panel/production", permission: "production.read" }],
   },
   {
     id: "admin",

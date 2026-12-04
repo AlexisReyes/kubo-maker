@@ -84,9 +84,39 @@ export class CustomersService {
     return presentCustomer(customer);
   }
 
-  async history(customerId: string): Promise<{ quotes: []; orders: [] }> {
+  async history(customerId: string): Promise<{
+    quotes: Array<{ id: string; folio: string; status: string; total: string; createdAt: string }>;
+    orders: Array<{ id: string; folio: string; status: string; total: string; createdAt: string }>;
+  }> {
     await this.get(customerId);
-    return { quotes: [], orders: [] };
+    const [quotes, orders] = await Promise.all([
+      this.prisma.client.quote.findMany({
+        where: { customerId },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, folio: true, status: true, total: true, createdAt: true },
+      }),
+      this.prisma.client.order.findMany({
+        where: { customerId },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, folio: true, status: true, total: true, createdAt: true },
+      }),
+    ]);
+    return {
+      quotes: quotes.map((quote) => ({
+        id: quote.id,
+        folio: quote.folio,
+        status: quote.status,
+        total: quote.total.toFixed(2),
+        createdAt: quote.createdAt.toISOString(),
+      })),
+      orders: orders.map((order) => ({
+        id: order.id,
+        folio: order.folio,
+        status: order.status,
+        total: order.total.toFixed(2),
+        createdAt: order.createdAt.toISOString(),
+      })),
+    };
   }
 
   async create(

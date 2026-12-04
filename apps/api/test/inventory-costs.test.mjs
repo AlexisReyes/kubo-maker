@@ -89,7 +89,7 @@ before(async () => {
   const { seedFoundation } = require("../../../packages/database/dist/seed.js");
   prisma = new PrismaClient({ datasourceUrl: databaseUrl });
   await prisma.$executeRawUnsafe(
-    "TRUNCATE TABLE cost_additional_items, cost_calculations, cost_profile_additional_items, cost_profile_materials, cost_profiles, margin_overrides, cost_settings, inventory_movements, material_lots, materials, printers, product_images, product_variants, products, categories, customers, audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
+    "TRUNCATE TABLE quality_checks, material_consumptions, production_job_events, production_jobs, production_orders, cost_additional_items, cost_calculations, cost_profile_additional_items, cost_profile_materials, cost_profiles, margin_overrides, cost_settings, inventory_movements, material_lots, materials, printers, product_images, product_variants, products, categories, customers, audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
   );
   await seedFoundation(prisma, process.env);
   auth = (await import("@kubo-maker/auth")).createAuth(prisma);

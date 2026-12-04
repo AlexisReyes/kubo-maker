@@ -225,6 +225,34 @@ export class CostsService {
     );
   }
 
+  async preview(input: CalculationInput): Promise<{ suggestedPrice: string; totalCost: string; salePrice: string | null }> {
+    return runStockTransaction(() =>
+      this.prisma.client.$transaction(async (tx) => {
+        const settings = await this.currentSettings(tx);
+        if (!settings) throw apiError("conflict", "cost_settings_missing", "Cost settings are missing.");
+        const priced = await this.price(tx, input, settings, "interactive");
+        const target = await this.resolveTarget(tx, input);
+        return {
+          suggestedPrice: priced.breakdown.suggestedPrice,
+          totalCost: priced.breakdown.totalCost,
+          salePrice: target.salePrice,
+        };
+      }, transactionOptions),
+    );
+  }
+
+  async persistQuoteItemCalculation(
+    tx: Tx,
+    quoteItemId: string,
+    input: CalculationInput,
+  ): Promise<CalculationView> {
+    const settings = await this.currentSettings(tx);
+    if (!settings) throw apiError("conflict", "cost_settings_missing", "Cost settings are missing.");
+    const priced = await this.price(tx, input, settings, "interactive");
+    const calculation = await this.persistCalculation(tx, priced, input, quoteItemId);
+    return presentCalculation(calculation);
+  }
+
   async recalculate(tx: Tx, scope: RecalcScope): Promise<{ suggestedPrices: PriceUpdate[]; skippedPrices: PriceSkip[] }> {
     const settings = await this.currentSettings(tx);
     if (!settings) return { suggestedPrices: [], skippedPrices: [] };
@@ -325,11 +353,13 @@ export class CostsService {
     tx: Tx,
     priced: { breakdown: ManufacturingCost; snapshot: Record<string, unknown>; productId: string | null; variantId: string | null },
     input: CalculationInput,
+    quoteItemId: string | null = null,
   ) {
     return tx.costCalculation.create({
       data: {
         productId: priced.productId,
         variantId: priced.variantId,
+        quoteItemId,
         printerId: input.printerId,
         settingsSnapshot: priced.snapshot as Prisma.InputJsonValue,
         materialCost: priced.breakdown.materialCost,

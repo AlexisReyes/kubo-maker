@@ -6,6 +6,10 @@ import { CatalogModule } from "./catalog/catalog.module";
 import { CostsModule } from "./costs/costs.module";
 import { CustomersModule } from "./customers/customers.module";
 import { InventoryModule } from "./inventory/inventory.module";
+import { OrdersModule } from "./orders/orders.module";
+import { PaymentsModule } from "./payments/payments.module";
+import { ProductionModule } from "./production/production.module";
+import { QuotesModule } from "./quotes/quotes.module";
 import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
 import { StorageModule } from "./storage/storage.module";
@@ -23,6 +27,10 @@ import { UsersModule } from "./users/users.module";
     CustomersModule,
     CostsModule,
     InventoryModule,
+    QuotesModule,
+    OrdersModule,
+    PaymentsModule,
+    ProductionModule,
   ],
   controllers: [HealthController],
 })

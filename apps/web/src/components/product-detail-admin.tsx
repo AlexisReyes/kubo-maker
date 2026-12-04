@@ -36,7 +36,8 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
   async function createVariant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const salePriceRaw = String(form.get("salePrice") ?? "").trim();
     setPending(true);
     setError(null);
@@ -50,14 +51,15 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
       setError(result.error);
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     router.refresh();
   }
 
   async function uploadImage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) {
       setError("Selecciona una imagen.");
@@ -75,7 +77,7 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
       setError(result.error);
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     router.refresh();
   }
 

@@ -34,7 +34,8 @@ export function UsersAdmin({ users, roles }: { users: ManagedUser[]; roles: Mana
 
   async function createUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setPending(true);
     setError(null);
     const result = await mutate("/api/v1/users", "POST", {
@@ -48,7 +49,7 @@ export function UsersAdmin({ users, roles }: { users: ManagedUser[]; roles: Mana
       setError(result.error);
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     router.refresh();
   }
 

@@ -5,9 +5,17 @@ import { useState, type FormEvent } from "react";
 import { mutate } from "../lib/api";
 import type { ManagedCustomer } from "./customers-admin";
 
+export type CustomerHistoryEntry = {
+  id: string;
+  folio: string;
+  status: string;
+  total: string;
+  createdAt: string;
+};
+
 export type CustomerHistory = {
-  quotes: unknown[];
-  orders: unknown[];
+  quotes: CustomerHistoryEntry[];
+  orders: CustomerHistoryEntry[];
 };
 
 export function CustomerDetailAdmin({
@@ -101,10 +109,40 @@ export function CustomerDetailAdmin({
 
       <section className="stack">
         <h2>Historial comercial</h2>
-        <p className="empty">
-          Cotizaciones: {history.quotes.length}. Pedidos: {history.orders.length}. El historial se
-          llenará cuando existan cotizaciones y pedidos.
-        </p>
+        {history.quotes.length === 0 && history.orders.length === 0 ? (
+          <p className="empty">Sin cotizaciones ni pedidos todavía.</p>
+        ) : (
+          <>
+            <h3>Cotizaciones</h3>
+            {history.quotes.length === 0 ? (
+              <p className="empty">Sin cotizaciones.</p>
+            ) : (
+              <ul className="list">
+                {history.quotes.map((quote) => (
+                  <li key={quote.id}>
+                    <a href={`/panel/quotes/${quote.id}`}>
+                      {quote.folio} — {quote.status} — ${quote.total}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h3>Pedidos</h3>
+            {history.orders.length === 0 ? (
+              <p className="empty">Sin pedidos.</p>
+            ) : (
+              <ul className="list">
+                {history.orders.map((order) => (
+                  <li key={order.id}>
+                    <a href={`/panel/orders/${order.id}`}>
+                      {order.folio} — {order.status} — ${order.total}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
       </section>
     </section>
   );

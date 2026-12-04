@@ -45,10 +45,10 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 | Orden | Fase | Requerimientos principales | Criterio de aceptación resumido | Estado |
 |---:|---|---|---|---|
 | 1 | Fundación técnica, autenticación, usuarios y permisos | RF-001–RF-009; RNF-001–RNF-004 | Aplicación ejecutable localmente; login, usuarios, autorización, recuperación, auditoría y pruebas de seguridad básicas verificadas. | Parcial: flujos locales verificados; RF-008 sin proveedor real |
-| 2 | Catálogo y clientes | RF-010–RF-024 | Categorías, productos, variantes/SKU, fotografías, clientes y consulta de historial funcionan mediante sus flujos principales. | Parcial: RF-010–RF-021 y contrato vacío de historial verificados; RF-022/023 y historial con datos reales quedan para pedidos |
-| 3 | Inventario y costos | RF-025–RF-054 | Lotes y movimientos de material, consumo FIFO, impresoras, configuración de costos versionada y cálculos/snapshots reproducibles. | Parcial: operación FIFO, impresoras, tarifas versionadas y snapshots verificados; el descuento automático al iniciar un trabajo queda en la fase 5 |
-| 4 | Cotizaciones, pedidos y pagos | RF-055–RF-080 | Cotizaciones y PDF, conversión a pedido, descuentos, pagos manuales y saldo derivado de pagos funcionan de extremo a extremo. | Pendiente |
-| 5 | Producción y calidad | RF-081–RF-099 | Trabajos de producción, impresora, historial de estados/tiempos y aprobación o rechazo de calidad quedan trazables. | Pendiente |
+| 2 | Catálogo y clientes | RF-010–RF-024 | Categorías, productos, variantes/SKU, fotografías, clientes y consulta de historial funcionan mediante sus flujos principales. | Parcial hasta fase 4: RF-022/023 e historial real se cierran con cotizaciones y pedidos |
+| 3 | Inventario y costos | RF-025–RF-054 | Lotes y movimientos de material, consumo FIFO, impresoras, configuración de costos versionada y cálculos/snapshots reproducibles. | Parcial: operación FIFO, impresoras, tarifas versionadas y snapshots verificados; el descuento al iniciar un trabajo se cierra en la fase 5 |
+| 4 | Cotizaciones, pedidos y pagos | RF-055–RF-080; RF-022–RF-024 | Cotizaciones y PDF, conversión a pedido, descuentos, pagos manuales y saldo derivado de pagos funcionan de extremo a extremo. | Verificada en local: API, PDF, conversión, pagos, historial y UI Comercial |
+| 5 | Producción y calidad | RF-081–RF-099 | Trabajos de producción, impresora, historial de estados/tiempos y aprobación o rechazo de calidad quedan trazables. | Verificada en local: API, FIFO al iniciar, calidad, cierre y UI Taller |
 | 6 | Productos terminados y entregas | RF-100–RF-110 | Existencias terminadas y entregas se registran con sus artículos, movimientos e historial; el flujo impide entregar cantidades no disponibles. | Pendiente; confirmar resolución del inventario terminado |
 | 7 | Endurecimiento y lanzamiento | RNF-005–RNF-014 y flujos críticos | Pruebas integrales, seguridad, respaldos y despliegue documentados y verificados. | Pendiente |
 
@@ -59,13 +59,13 @@ Los criterios son límites de aceptación de cada fase; las pruebas automatizada
 | Tema | Diferencia encontrada | Tratamiento propuesto |
 |---|---|---|
 | Permisos | Los requerimientos piden permisos diferenciados, pero el ER y el diccionario solo modelan roles. | Definir el catálogo y la asignación de permisos en el diseño de la fase 1. |
-| Saldo de pedido | El ER almacena `ORDERS.balance`; el diccionario prohíbe editarlo y lo deriva de pagos. | Usar saldo derivado en la fase de pedidos y actualizar el ER. |
+| Saldo de pedido | El ER almacenaba `ORDERS.balance`; el diccionario prohíbe editarlo y lo deriva de pagos. | Resuelto en fase 4: saldo derivado; el ER ya no muestra `balance`. |
 | Costos | El ER resumía costos; el diccionario separa componentes y snapshots. | Reconciliado en la fase 3: el diagrama sigue al diccionario y los márgenes viven en `margin_overrides`. |
 | Inventario terminado y entregas | La base incluye RF-100–104; el ER y el diccionario difieren entre existencias y movimientos, y faltan artículos de entrega en el diccionario. | Mantener la fase 6 en el roadmap; aprobar un modelo físico coherente antes de implementarla. |
-| Márgenes y descuentos | Hay reglas requeridas sin campos suficientes para representar overrides y alcance/detalle de descuentos. | Completar el modelo en las fases de costos y pedidos, respectivamente. |
+| Márgenes y descuentos | Había reglas requeridas sin campos suficientes para overrides y descuentos. | Márgenes en fase 3; descuentos por partida/documento en fase 4. |
 | Auditoría | Existe `audit_logs`, pero faltaba el endpoint correspondiente en la arquitectura. | `GET /api/v1/audit-logs` exige el permiso `audit.read`, asignado a Administrador. |
 | Autenticación | La base dice “usuario y contraseña”; arquitectura y diccionario utilizan email. No se modela la expiración de sesión. | La propuesta interpreta “usuario” como email y exige definir la estrategia de sesión en el diseño. |
-| Decisiones abiertas | Siguen pendientes proveedor de correo, folios, distribución de descuentos, almacenamiento de PDF y zona horaria. Las fotografías del catálogo usan almacenamiento local (`KUBO_STORAGE_DIR`) en la fase 2. | Resolver cada decisión restante antes de la fase que la necesita; no asumir proveedores externos. |
+| Decisiones abiertas | Sigue pendiente el proveedor de correo. Folios, descuentos, PDF local y zona horaria se cerraron en la fase 4. | No asumir proveedores externos no autorizados. |
 | Estado de otros requisitos | La entrega directa, el alcance de mantenimiento de impresoras y la dirección de entrega aparecen con estados distintos entre documentos. | Aclarar y sincronizar los documentos antes de las fases afectadas. |
 
 ## Aprobación requerida

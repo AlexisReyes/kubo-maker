@@ -1,6 +1,6 @@
 # Diseño técnico: inventario y costos
 
-**Estado:** parcial. Lotes, movimientos, consumo FIFO, impresoras, configuración versionada y cálculos con snapshot están verificados. El descuento automático al iniciar un trabajo queda para producción.
+**Estado:** parcial. Lotes, movimientos, consumo FIFO, impresoras, configuración versionada y cálculos con snapshot están verificados. El descuento al iniciar un trabajo lo cierra la fase 5 (`docs/produccion-calidad.design.md`).
 
 **Alcance:** tercera entrega de `docs/roadmap.md` (RF-025 a RF-054).
 
@@ -15,10 +15,10 @@
 | Precio sugerido | Columna `suggested_price` en producto y variante. `sale_price` no se escribe desde costos. | RF-051 actualiza el sugerido; RF-052 conserva el precio de venta. |
 | Receta | `cost_profiles` guarda impresora, horas, materiales y adicionales del último cálculo guardado. | Permite recalcular cuando cambian tarifas o márgenes. |
 | FIFO de cotización | El cálculo valora gramos con desperdicio y no descuenta existencia. | El descuento real es otra operación. |
-| Consumo | `POST /api/v1/inventory/consumptions` descuenta los gramos capturados, sin volver a aplicar desperdicio. | Los consumos se capturan manualmente. La fila del material se bloquea antes de leer las bobinas. Producción llamará esta operación al iniciar un trabajo. |
+| Consumo | `POST /api/v1/inventory/consumptions` descuenta los gramos capturados, sin volver a aplicar desperdicio. | Los consumos se capturan manualmente. La fila del material se bloquea antes de leer las bobinas. El arranque de un trabajo reutiliza el mismo FIFO dentro de su transacción y escribe `material_consumptions`. |
 | Historial | Movimientos, configuraciones, márgenes y cálculos son inmutables en la base. | Una corrección es un movimiento nuevo; una tarifa nueva es otra fila. |
 | Impresoras | El alta vive aquí porque el costo las necesita. Asignarlas a trabajos queda en producción. | El criterio de la fase 3 incluye impresoras. El mantenimiento avanzado sigue fuera del MVP. |
-| Cotizaciones | `quote_item_id` existe sin llave foránea hasta que existan las cotizaciones. | El diccionario la declara, pero la tabla todavía no. |
+| Cotizaciones | `quote_item_id` recibe FK en la fase 4 al crear `quote_items`. | El cálculo de cotización se enlaza al enviar. |
 | Redondeo | Mitad hacia arriba a pesos enteros, múltiplos de 5 o múltiplos de 10. | RF-050 no define el empate. Queda explícito en las pruebas. |
 | Porcentajes | `10` significa 10%, no `0.10`. El margen debe ser menor que 100. | El desperdicio del material, incluso cero, reemplaza al global. |
 

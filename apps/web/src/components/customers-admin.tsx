@@ -36,7 +36,8 @@ export function CustomersAdmin({
   async function createCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setPending(true);
     setError(null);
     const result = await mutate("/api/v1/customers", "POST", {
@@ -50,7 +51,7 @@ export function CustomersAdmin({
       setError(result.error);
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     router.refresh();
   }
 

@@ -1,6 +1,6 @@
 # Diseño técnico: catálogo y clientes
 
-**Estado:** implementado en local sobre la fundación. La fase queda parcial: RF-022, RF-023 y el historial comercial con datos reales dependen de cotizaciones y pedidos.
+**Estado:** implementado en local sobre la fundación. RF-022, RF-023 y el historial comercial con datos reales se cierran en la fase 4 (cotizaciones y pedidos).
 
 **Alcance:** segunda entrega de `docs/roadmap.md` (RF-010 a RF-021); RF-024 solo como contrato vacío.
 

@@ -15,6 +15,14 @@ export const PERMISSION_INVENTORY_MANAGE = "inventory.manage";
 export const PERMISSION_COSTS_READ = "costs.read";
 export const PERMISSION_COSTS_CALCULATE = "costs.calculate";
 export const PERMISSION_COSTS_MANAGE = "costs.manage";
+export const PERMISSION_QUOTES_READ = "quotes.read";
+export const PERMISSION_QUOTES_MANAGE = "quotes.manage";
+export const PERMISSION_ORDERS_READ = "orders.read";
+export const PERMISSION_PAYMENTS_READ = "payments.read";
+export const PERMISSION_PAYMENTS_MANAGE = "payments.manage";
+export const PERMISSION_DISCOUNTS_APPLY = "discounts.apply";
+export const PERMISSION_PRODUCTION_READ = "production.read";
+export const PERMISSION_PRODUCTION_MANAGE = "production.manage";
 
 export const ROLE_ADMINISTRATOR = "Administrador";
 export const ROLE_SALES = "Ventas";

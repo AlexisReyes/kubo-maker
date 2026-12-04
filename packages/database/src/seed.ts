@@ -10,8 +10,16 @@ import {
   PERMISSION_COSTS_READ,
   PERMISSION_CUSTOMERS_MANAGE,
   PERMISSION_CUSTOMERS_READ,
+  PERMISSION_DISCOUNTS_APPLY,
   PERMISSION_INVENTORY_MANAGE,
   PERMISSION_INVENTORY_READ,
+  PERMISSION_ORDERS_READ,
+  PERMISSION_PAYMENTS_MANAGE,
+  PERMISSION_PAYMENTS_READ,
+  PERMISSION_PRODUCTION_MANAGE,
+  PERMISSION_PRODUCTION_READ,
+  PERMISSION_QUOTES_MANAGE,
+  PERMISSION_QUOTES_READ,
   PERMISSION_USERS_MANAGE,
   ROLE_ADMINISTRATOR,
   ROLE_PRODUCTION,
@@ -22,15 +30,15 @@ import {
 const ROLES = [
   {
     name: ROLE_ADMINISTRATOR,
-    description: "Administra usuarios, permisos, catálogo, clientes, inventario, costos y auditoría.",
+    description: "Administra usuarios, permisos, catálogo, clientes, comercial, inventario, costos, producción y auditoría.",
   },
   {
     name: ROLE_SALES,
-    description: "Consulta el catálogo y el inventario, administra clientes y calcula precios.",
+    description: "Consulta el catálogo, el inventario y el avance de producción; administra clientes, cotizaciones, pedidos y pagos.",
   },
   {
     name: ROLE_PRODUCTION,
-    description: "Consulta el catálogo y administra el inventario del taller.",
+    description: "Consulta el catálogo y opera inventario y producción del taller.",
   },
 ] as const;
 
@@ -79,6 +87,38 @@ const PERMISSIONS = [
     key: PERMISSION_COSTS_MANAGE,
     description: "Configurar impresoras, tarifas, márgenes y redondeo.",
   },
+  {
+    key: PERMISSION_QUOTES_READ,
+    description: "Consultar cotizaciones y descargar su PDF.",
+  },
+  {
+    key: PERMISSION_QUOTES_MANAGE,
+    description: "Crear, editar y cambiar el estado de cotizaciones.",
+  },
+  {
+    key: PERMISSION_ORDERS_READ,
+    description: "Consultar pedidos y su saldo derivado.",
+  },
+  {
+    key: PERMISSION_PAYMENTS_READ,
+    description: "Consultar el historial de pagos de un pedido.",
+  },
+  {
+    key: PERMISSION_PAYMENTS_MANAGE,
+    description: "Registrar pagos manuales sobre pedidos.",
+  },
+  {
+    key: PERMISSION_DISCOUNTS_APPLY,
+    description: "Aplicar descuentos por partida o documento.",
+  },
+  {
+    key: PERMISSION_PRODUCTION_READ,
+    description: "Consultar órdenes de fabricación, trabajos y avance de calidad.",
+  },
+  {
+    key: PERMISSION_PRODUCTION_MANAGE,
+    description: "Operar trabajos de producción y registrar control de calidad.",
+  },
 ] as const;
 
 const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
@@ -94,6 +134,14 @@ const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
     PERMISSION_COSTS_READ,
     PERMISSION_COSTS_CALCULATE,
     PERMISSION_COSTS_MANAGE,
+    PERMISSION_QUOTES_READ,
+    PERMISSION_QUOTES_MANAGE,
+    PERMISSION_ORDERS_READ,
+    PERMISSION_PAYMENTS_READ,
+    PERMISSION_PAYMENTS_MANAGE,
+    PERMISSION_DISCOUNTS_APPLY,
+    PERMISSION_PRODUCTION_READ,
+    PERMISSION_PRODUCTION_MANAGE,
   ],
   [ROLE_SALES]: [
     PERMISSION_CATALOG_READ,
@@ -102,12 +150,21 @@ const ROLE_PERMISSION_KEYS: Record<string, readonly string[]> = {
     PERMISSION_INVENTORY_READ,
     PERMISSION_COSTS_READ,
     PERMISSION_COSTS_CALCULATE,
+    PERMISSION_QUOTES_READ,
+    PERMISSION_QUOTES_MANAGE,
+    PERMISSION_ORDERS_READ,
+    PERMISSION_PAYMENTS_READ,
+    PERMISSION_PAYMENTS_MANAGE,
+    PERMISSION_DISCOUNTS_APPLY,
+    PERMISSION_PRODUCTION_READ,
   ],
   [ROLE_PRODUCTION]: [
     PERMISSION_CATALOG_READ,
     PERMISSION_INVENTORY_READ,
     PERMISSION_INVENTORY_MANAGE,
     PERMISSION_COSTS_READ,
+    PERMISSION_PRODUCTION_READ,
+    PERMISSION_PRODUCTION_MANAGE,
   ],
 };
 

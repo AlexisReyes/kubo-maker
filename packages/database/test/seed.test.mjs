@@ -21,7 +21,7 @@ before(async () => {
   });
   prisma = new PrismaClient({ datasourceUrl: databaseUrl });
   await prisma.$executeRawUnsafe(
-    "TRUNCATE TABLE product_images, product_variants, products, categories, customers, audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
+    "TRUNCATE TABLE quality_checks, material_consumptions, production_job_events, production_jobs, production_orders, payments, order_items, orders, quote_items, quotes, product_images, product_variants, products, categories, customers, audit_logs, verifications, sessions, accounts, users, role_permissions, permissions, roles CASCADE",
   );
 });
 
@@ -64,11 +64,19 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "costs.read",
     "customers.manage",
     "customers.read",
+    "discounts.apply",
     "inventory.manage",
     "inventory.read",
+    "orders.read",
+    "payments.manage",
+    "payments.read",
+    "production.manage",
+    "production.read",
+    "quotes.manage",
+    "quotes.read",
     "users.manage",
   ]);
-  assert.equal(await prisma.rolePermission.count(), 21);
+  assert.equal(await prisma.rolePermission.count(), 38);
   assert.equal(await prisma.user.count(), 1);
   assert.equal(await prisma.account.count(), 1);
 
@@ -93,8 +101,16 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "costs.read",
     "customers.manage",
     "customers.read",
+    "discounts.apply",
     "inventory.manage",
     "inventory.read",
+    "orders.read",
+    "payments.manage",
+    "payments.read",
+    "production.manage",
+    "production.read",
+    "quotes.manage",
+    "quotes.read",
     "users.manage",
   ]);
   assert.equal(byRole.Ventas.includes("users.manage"), false);
@@ -106,13 +122,28 @@ test("seed is idempotent for roles, permissions, and the administrator", async (
     "costs.read",
     "customers.manage",
     "customers.read",
+    "discounts.apply",
     "inventory.read",
+    "orders.read",
+    "payments.manage",
+    "payments.read",
+    "production.read",
+    "quotes.manage",
+    "quotes.read",
   ]);
   const production = byRole.Producción;
   assert.equal(production.includes("customers.manage"), false);
   assert.equal(production.includes("costs.manage"), false);
+  assert.equal(production.includes("quotes.read"), false);
   assert.equal(production.includes("catalog.read"), true);
-  assert.deepEqual(production, ["catalog.read", "costs.read", "inventory.manage", "inventory.read"]);
+  assert.deepEqual(production, [
+    "catalog.read",
+    "costs.read",
+    "inventory.manage",
+    "inventory.read",
+    "production.manage",
+    "production.read",
+  ]);
 
   const admin = await prisma.user.findUniqueOrThrow({
     where: { email: adminEmail },

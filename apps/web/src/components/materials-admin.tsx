@@ -38,7 +38,8 @@ export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRo
   async function createMaterial(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const waste = String(form.get("wastePercentage") ?? "").trim();
     setPending(true);
     setError(null);
@@ -54,7 +55,7 @@ export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRo
       setError(result.error);
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     router.refresh();
   }
 

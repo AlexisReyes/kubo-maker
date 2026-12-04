@@ -74,7 +74,8 @@ export function CostsAdmin({
 
   async function saveMargin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const scopeId = String(form.get("scopeId") ?? "");
     const body =
       scope === "PRODUCT"
@@ -90,7 +91,7 @@ export function CostsAdmin({
       setError(result.error);
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     router.refresh();
   }
 

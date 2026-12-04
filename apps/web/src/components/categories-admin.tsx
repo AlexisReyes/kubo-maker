@@ -33,7 +33,8 @@ export function CategoriesAdmin({
   async function createCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setPending(true);
     setError(null);
     const result = await mutate("/api/v1/categories", "POST", {
@@ -45,7 +46,7 @@ export function CategoriesAdmin({
       setError(result.error);
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     router.refresh();
   }
 

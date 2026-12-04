@@ -56,6 +56,11 @@ model User {
   accounts       Account[]
   auditLogs      AuditLog[]
   inventoryMovements InventoryMovement[]
+  quotes         Quote[]
+  payments       Payment[]
+  closedProductionOrders ProductionOrder[] @relation("ProductionOrderClosedBy")
+  productionJobEvents    ProductionJobEvent[]
+  qualityChecks          QualityCheck[]
 
   @@index([roleId])
   @@map("users")
@@ -157,6 +162,8 @@ model Product {
   marginOverrides  MarginOverride[]
   costProfile      CostProfile?
   costCalculations CostCalculation[]
+  quoteItems       QuoteItem[]
+  orderItems       OrderItem[]
 
   @@index([categoryId])
   @@index([name])
@@ -178,6 +185,8 @@ model ProductVariant {
   marginOverrides  MarginOverride[]
   costProfile      CostProfile?
   costCalculations CostCalculation[]
+  quoteItems       QuoteItem[]
+  orderItems       OrderItem[]
 
   @@index([productId])
   @@map("product_variants")
@@ -208,6 +217,8 @@ model Customer {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  quotes    Quote[]
+  orders    Order[]
 
   @@index([name])
   @@map("customers")
@@ -240,8 +251,9 @@ model MaterialLot {
   purchaseCost     Decimal             @map("purchase_cost") @db.Decimal(14, 2)
   receivedAt       DateTime            @map("received_at") @db.Timestamptz(6)
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  material         Material            @relation(fields: [materialId], references: [id])
+  material         Material              @relation(fields: [materialId], references: [id])
   movements        InventoryMovement[]
+  consumptions     MaterialConsumption[]
 
   @@index([materialId])
   @@index([receivedAt])
@@ -282,6 +294,7 @@ model Printer {
   updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   profiles                CostProfile[]
   calculations            CostCalculation[]
+  productionJobs          ProductionJob[]
 
   @@map("printers")
 }
@@ -380,12 +393,235 @@ model CostCalculation {
   product            Product?             @relation(fields: [productId], references: [id], onDelete: Restrict)
   variant            ProductVariant?      @relation(fields: [variantId], references: [id], onDelete: Restrict)
   printer            Printer?             @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  quoteItem          QuoteItem?           @relation(fields: [quoteItemId], references: [id], onDelete: Restrict)
   additionalItems    CostAdditionalItem[]
 
   @@index([createdAt])
   @@index([productId])
   @@index([variantId])
+  @@index([quoteItemId])
   @@map("cost_calculations")
+}
+
+model DocumentSequence {
+  key       String   @id @db.VarChar(50)
+  nextValue Int      @map("next_value")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("document_sequences")
+}
+
+model Quote {
+  id              String      @id @default(uuid()) @db.Uuid
+  folio           String      @unique @db.VarChar(50)
+  customerId      String      @map("customer_id") @db.Uuid
+  userId          String      @map("user_id") @db.Uuid
+  status          String      @db.VarChar(30)
+  subtotal        Decimal     @db.Decimal(14, 2)
+  discountType    String?     @map("discount_type") @db.VarChar(20)
+  discountValue   Decimal?    @map("discount_value") @db.Decimal(14, 4)
+  discountAmount  Decimal     @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  discountReason  String?     @map("discount_reason")
+  total           Decimal     @db.Decimal(14, 2)
+  validUntil      DateTime?   @map("valid_until") @db.Date
+  notes           String?
+  pdfStorageKey   String?     @map("pdf_storage_key")
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer        Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  user            User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items           QuoteItem[]
+  order           Order?
+
+  @@index([customerId])
+  @@index([status])
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id              String            @id @default(uuid()) @db.Uuid
+  quoteId         String            @map("quote_id") @db.Uuid
+  productId       String?           @map("product_id") @db.Uuid
+  variantId       String?           @map("variant_id") @db.Uuid
+  description     String
+  skuSnapshot     String?           @map("sku_snapshot") @db.VarChar(100)
+  quantity        Decimal           @db.Decimal(14, 4)
+  unitPrice       Decimal           @map("unit_price") @db.Decimal(14, 2)
+  discountType    String?           @map("discount_type") @db.VarChar(20)
+  discountValue   Decimal?          @map("discount_value") @db.Decimal(14, 4)
+  discountAmount  Decimal           @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  discountReason  String?           @map("discount_reason")
+  lineTotal       Decimal           @map("line_total") @db.Decimal(14, 2)
+  isCustom        Boolean           @default(false) @map("is_custom")
+  costInput       Json?             @map("cost_input")
+  sortOrder       Int               @default(0) @map("sort_order")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  quote           Quote             @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  product         Product?          @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant         ProductVariant?   @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  costCalculations CostCalculation[]
+
+  @@index([quoteId])
+  @@map("quote_items")
+}
+
+model Order {
+  id               String      @id @default(uuid()) @db.Uuid
+  folio            String      @unique @db.VarChar(50)
+  customerId       String      @map("customer_id") @db.Uuid
+  quoteId          String?     @unique @map("quote_id") @db.Uuid
+  status           String      @db.VarChar(30)
+  subtotal         Decimal     @db.Decimal(14, 2)
+  discountType     String?     @map("discount_type") @db.VarChar(20)
+  discountValue    Decimal?    @map("discount_value") @db.Decimal(14, 4)
+  discountAmount   Decimal     @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  discountReason   String?     @map("discount_reason")
+  total            Decimal     @db.Decimal(14, 2)
+  deliveryName     String      @map("delivery_name") @db.VarChar(200)
+  deliveryPhone    String?     @map("delivery_phone") @db.VarChar(30)
+  deliveryAddress  Json        @map("delivery_address")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer         Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quote            Quote?           @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  items            OrderItem[]
+  payments         Payment[]
+  productionOrder  ProductionOrder?
+
+  @@index([customerId])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                   String          @id @default(uuid()) @db.Uuid
+  orderId              String          @map("order_id") @db.Uuid
+  productId            String?         @map("product_id") @db.Uuid
+  variantId            String?         @map("variant_id") @db.Uuid
+  descriptionSnapshot  String          @map("description_snapshot")
+  skuSnapshot          String?         @map("sku_snapshot") @db.VarChar(100)
+  quantity             Decimal         @db.Decimal(14, 4)
+  unitPrice            Decimal         @map("unit_price") @db.Decimal(14, 2)
+  discountType         String?         @map("discount_type") @db.VarChar(20)
+  discountValue        Decimal?        @map("discount_value") @db.Decimal(14, 4)
+  discountAmount       Decimal         @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  discountReason       String?         @map("discount_reason")
+  lineTotal            Decimal         @map("line_total") @db.Decimal(14, 2)
+  isCustom             Boolean         @default(false) @map("is_custom")
+  sortOrder            Int             @default(0) @map("sort_order")
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  order                Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product              Product?        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant              ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  productionJobs       ProductionJob[]
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model ProductionOrder {
+  id        String          @id @default(uuid()) @db.Uuid
+  folio     String          @unique @db.VarChar(50)
+  orderId   String          @unique @map("order_id") @db.Uuid
+  status    String          @db.VarChar(30)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedAt  DateTime?       @map("closed_at") @db.Timestamptz(6)
+  closedBy  String?         @map("closed_by") @db.Uuid
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  closer    User?           @relation("ProductionOrderClosedBy", fields: [closedBy], references: [id], onDelete: Restrict)
+  jobs      ProductionJob[]
+
+  @@index([orderId])
+  @@index([status])
+  @@map("production_orders")
+}
+
+model ProductionJob {
+  id                String                 @id @default(uuid()) @db.Uuid
+  productionOrderId String                 @map("production_order_id") @db.Uuid
+  orderItemId       String                 @map("order_item_id") @db.Uuid
+  printerId         String?                @map("printer_id") @db.Uuid
+  replacesJobId     String?                @unique @map("replaces_job_id") @db.Uuid
+  status            String                 @db.VarChar(30)
+  estimatedHours    Decimal?               @map("estimated_hours") @db.Decimal(10, 2)
+  actualHours       Decimal?               @map("actual_hours") @db.Decimal(10, 2)
+  startedAt         DateTime?              @map("started_at") @db.Timestamptz(6)
+  finishedAt        DateTime?              @map("finished_at") @db.Timestamptz(6)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  productionOrder   ProductionOrder        @relation(fields: [productionOrderId], references: [id], onDelete: Restrict)
+  orderItem         OrderItem              @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  printer           Printer?               @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  replacesJob       ProductionJob?         @relation("ProductionJobReprint", fields: [replacesJobId], references: [id], onDelete: Restrict)
+  reprintedBy       ProductionJob?         @relation("ProductionJobReprint")
+  events            ProductionJobEvent[]
+  consumptions      MaterialConsumption[]
+  qualityCheck      QualityCheck?
+
+  @@index([productionOrderId])
+  @@index([orderItemId])
+  @@index([status])
+  @@map("production_jobs")
+}
+
+model ProductionJobEvent {
+  id             String        @id @default(uuid()) @db.Uuid
+  productionJobId String       @map("production_job_id") @db.Uuid
+  previousStatus String?       @map("previous_status") @db.VarChar(30)
+  newStatus      String        @map("new_status") @db.VarChar(30)
+  userId         String        @map("user_id") @db.Uuid
+  occurredAt     DateTime      @map("occurred_at") @db.Timestamptz(6)
+  notes          String?
+  productionJob  ProductionJob @relation(fields: [productionJobId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([productionJobId])
+  @@map("production_job_events")
+}
+
+model MaterialConsumption {
+  id                String        @id @default(uuid()) @db.Uuid
+  productionJobId   String        @map("production_job_id") @db.Uuid
+  materialLotId     String        @map("material_lot_id") @db.Uuid
+  quantityG         Decimal       @map("quantity_g") @db.Decimal(14, 4)
+  unitCostSnapshot  Decimal       @map("unit_cost_snapshot") @db.Decimal(14, 4)
+  totalCostSnapshot Decimal       @map("total_cost_snapshot") @db.Decimal(14, 2)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  productionJob     ProductionJob @relation(fields: [productionJobId], references: [id], onDelete: Restrict)
+  materialLot       MaterialLot   @relation(fields: [materialLotId], references: [id], onDelete: Restrict)
+
+  @@index([productionJobId])
+  @@index([materialLotId])
+  @@map("material_consumptions")
+}
+
+model QualityCheck {
+  id              String        @id @default(uuid()) @db.Uuid
+  productionJobId String        @unique @map("production_job_id") @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  result          String        @db.VarChar(20)
+  observations    String?
+  checkedAt       DateTime      @map("checked_at") @db.Timestamptz(6)
+  productionJob   ProductionJob @relation(fields: [productionJobId], references: [id], onDelete: Restrict)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("quality_checks")
+}
+
+model Payment {
+  id            String   @id @default(uuid()) @db.Uuid
+  orderId       String   @map("order_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  paymentMethod String   @map("payment_method") @db.VarChar(30)
+  amount        Decimal  @db.Decimal(14, 2)
+  paidAt        DateTime @map("paid_at") @db.Timestamptz(6)
+  reference     String?  @db.VarChar(150)
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@map("payments")
 }
 
 model CostAdditionalItem {

@@ -25,7 +25,8 @@ export function PrintersAdmin({ printers, canManage }: { printers: PrinterRow[];
   async function createPrinter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const optional = (name: string) => {
       const value = String(form.get(name) ?? "").trim();
       return value === "" ? null : value;
@@ -46,7 +47,7 @@ export function PrintersAdmin({ printers, canManage }: { printers: PrinterRow[];
       setError(result.error);
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
     router.refresh();
   }
 
