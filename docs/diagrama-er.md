@@ -61,11 +61,12 @@ erDiagram
     MATERIAL_LOTS ||--o{ MATERIAL_CONSUMPTIONS : supplies
 
     PRODUCTION_JOBS ||--o{ QUALITY_CHECKS : inspected
-    PRODUCTS ||--o{ FINISHED_INVENTORY : stocked
-
+    PRODUCTS ||--o{ FINISHED_INVENTORY_MOVEMENTS : stocks
+    ORDER_ITEMS ||--o{ FINISHED_INVENTORY_MOVEMENTS : reserves
     ORDERS ||--o{ DELIVERIES : delivered
     DELIVERIES ||--o{ DELIVERY_ITEMS : contains
-    FINISHED_INVENTORY ||--o{ DELIVERY_ITEMS : supplies
+    ORDER_ITEMS ||--o{ DELIVERY_ITEMS : ships
+    DELIVERY_ITEMS ||--o{ FINISHED_INVENTORY_MOVEMENTS : issues
 
     PRODUCTS ||--o{ COST_CALCULATIONS : costs
     VARIANTS ||--o{ COST_CALCULATIONS : costs
@@ -377,24 +378,31 @@ erDiagram
         decimal amount
     }
 
-    FINISHED_INVENTORY {
+    FINISHED_INVENTORY_MOVEMENTS {
         uuid id PK
         uuid product_id FK
+        uuid variant_id FK
+        uuid order_item_id FK
+        string movement_type
         decimal quantity
+        uuid delivery_item_id FK
+        uuid quality_check_id FK
         datetime created_at
     }
 
     DELIVERIES {
         uuid id PK
         uuid order_id FK
+        string delivery_type
         string status
+        uuid responsible_user_id FK
         datetime delivered_at
     }
 
     DELIVERY_ITEMS {
         uuid id PK
         uuid delivery_id FK
-        uuid finished_inventory_id FK
+        uuid order_item_id FK
         decimal quantity
     }
 
@@ -465,7 +473,7 @@ Autenticación	Sesiones seguras
 Infraestructura	Docker
 
 5. Aspectos pendientes de cerrar en el modelo
-1. Inventario terminado: su inclusión fue propuesta, pero no recibimos una aprobación explícita de la pregunta 243.
+1. Inventario terminado: resuelto en la fase 6 con movimientos. La cantidad apartada lleva `order_item_id`; la existencia libre lo deja nulo y exige producto. La entrega descuenta primero lo apartado.
 2. Ventas directas: falta definir si se podrán registrar ventas sin cotización previa.
 3. Direcciones de entrega: resuelto en fase 4 como fotografía en el pedido (`delivery_name`, `delivery_phone`, `delivery_address`).
 4. Historial de estados: cotizaciones y pedidos usan `audit_logs`; pagos son inmutables; producción conserva su historial propio.

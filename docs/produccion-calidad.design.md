@@ -21,7 +21,7 @@
 | Cancelar | Solo antes de iniciar (`PENDING` / `SCHEDULED`). | Tras consumir, la salida es terminar o fallar. |
 | Tiempos | `started_at` es el primer inicio. `actual_hours` se captura al terminar y se puede corregir hasta la calidad. Efectivo y transcurrido se calculan al consultar. | RF-090–RF-092 y RF-087. |
 | Calidad | Un `quality_check` inmutable por trabajo `FINISHED`: `APPROVED` o `REJECTED`. | RF-095–RF-097. |
-| Listo para entrega | Indicador derivado por partida: hay un trabajo terminado y aprobado. Sin inventario terminado. | Fase 6. |
+| Listo para entrega | Indicador derivado por partida: hay un trabajo terminado y aprobado. La fase 6 ingresa la cantidad de la partida una sola vez al aprobar. | RF-097 y fase 6. |
 | Cierre | Todos los trabajos cerrados y cada partida con uno aprobado → `CLOSED`, `closed_at`, `closed_by`. | RF-098. |
 | Folios | `OF-000001` vía `document_sequences` clave `production_orders`. | Misma estrategia que COT/PED. |
 | Permisos | `production.read` (Admin, Ventas, Producción); `production.manage` (Admin, Producción). | Ventas consulta; el taller opera. |

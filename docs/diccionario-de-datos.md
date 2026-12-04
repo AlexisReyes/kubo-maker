@@ -635,22 +635,24 @@ Resultados: APPROVED y REJECTED.
 
 ## 10. Inventario de productos terminados
 
-**Propuesta pendiente de confirmación funcional independiente.**
+Resuelto en la fase 6. La existencia se calcula con los movimientos. `order_item_id` aparta la cantidad para esa partida; si es nulo, la cantidad es libre de ese producto y variante. Un producto personalizado solo puede tener movimientos apartados.
 
 ### Tabla: finished_inventory_movements
 
 | Campo | Tipo | Restricciones |
 |---|---|---|
 | id | UUID | PK |
-| product_id | UUID | FK products |
+| product_id | UUID | FK products, NULL |
 | variant_id | UUID | FK product_variants, NULL |
-| movement_type | VARCHAR(30) | NOT NULL |
-| quantity | NUMERIC(14,4) | NOT NULL |
-| reference_type | VARCHAR(50) | NULL |
-| reference_id | UUID | NULL |
+| order_item_id | UUID | FK order_items, NULL |
+| movement_type | VARCHAR(30) | NOT NULL. `IN_QUALITY` o `OUT_DELIVERY` |
+| quantity | NUMERIC(14,4) | NOT NULL, mayor que cero |
+| delivery_item_id | UUID | FK delivery_items, NULL |
+| quality_check_id | UUID | FK quality_checks, NULL |
+| user_id | UUID | FK users |
 | created_at | TIMESTAMPTZ | NOT NULL |
 
-La existencia disponible se calculará mediante los movimientos registrados.
+Hay un único `IN_QUALITY` por `order_item_id`. Un movimiento libre exige `product_id`. La cantidad disponible de una partida es su apartado más la existencia libre de su producto y variante.
 
 ---
 
@@ -662,14 +664,23 @@ La existencia disponible se calculará mediante los movimientos registrados.
 |---|---|---|
 | id | UUID | PK |
 | order_id | UUID | FK orders |
-| delivery_type | VARCHAR(30) | NOT NULL |
-| status | VARCHAR(30) | NOT NULL |
+| delivery_type | VARCHAR(30) | NOT NULL. `LOCAL` o `OWN_COURIER` |
+| status | VARCHAR(30) | NOT NULL. En esta fase, `DELIVERED` |
 | responsible_user_id | UUID | FK users |
-| delivered_at | TIMESTAMPTZ | NULL |
+| delivered_at | TIMESTAMPTZ | NOT NULL |
 | notes | TEXT | NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
 
-La entrega deberá conservar la relación con el pedido y los productos correspondientes.
+### Tabla: delivery_items
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| delivery_id | UUID | FK deliveries |
+| order_item_id | UUID | FK order_items |
+| quantity | NUMERIC(14,4) | NOT NULL, mayor que cero |
+
+La salida descuenta primero el apartado de la partida y después la existencia libre. No puede superar lo pendiente de la partida ni lo disponible. El saldo del pedido no bloquea la entrega.
 
 ---
 
@@ -698,6 +709,12 @@ Crear índices para:
 - `production_jobs.status`
 - `production_orders.order_id`
 - `production_job_events.production_job_id`
+- `finished_inventory_movements.order_item_id`
+- `finished_inventory_movements.product_id, variant_id`
+- `finished_inventory_movements.created_at`
+- `deliveries.order_id`
+- `delivery_items.delivery_id`
+- `delivery_items.order_item_id`
 - `cost_calculations.created_at`
 - `cost_settings.effective_from`
 - `margin_overrides.category_id`, `product_id` y `variant_id` con `effective_from`
@@ -721,7 +738,6 @@ Crear índices para:
 
 ## 14. Aspectos pendientes de definición técnica
 
-- Confirmación independiente del inventario de productos terminados.
 - Venta directa sin cotización previa.
 - Política de pedidos y trabajos cancelados en el MVP.
 

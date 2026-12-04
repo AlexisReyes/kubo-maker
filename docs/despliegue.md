@@ -69,4 +69,4 @@ El calendario real en el host de producción queda pendiente hasta que exista un
 
 - HTTPS real frente a un host y certificado autorizados.
 - Calendario de respaldos instalado en el servidor de producción.
-- RF-008 (correo real) y la fase 6 (productos terminados y entregas).
+- RF-008 (correo real). La fase 6 quedó verificada en local.
