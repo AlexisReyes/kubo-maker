@@ -5,6 +5,7 @@ import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CostsModule } from "./costs/costs.module";
 import { CustomersModule } from "./customers/customers.module";
+import { FulfillmentModule } from "./fulfillment/fulfillment.module";
 import { InventoryModule } from "./inventory/inventory.module";
 import { OrdersModule } from "./orders/orders.module";
 import { PaymentsModule } from "./payments/payments.module";
@@ -31,6 +32,7 @@ import { UsersModule } from "./users/users.module";
     OrdersModule,
     PaymentsModule,
     ProductionModule,
+    FulfillmentModule,
   ],
   controllers: [HealthController],
 })

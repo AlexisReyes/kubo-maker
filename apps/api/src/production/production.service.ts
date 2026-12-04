@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
+  FINISHED_MOVEMENT_IN_QUALITY,
   JOB_STATUS_FINISHED,
   JOB_STATUS_PENDING,
   MOVEMENT_CONSUMPTION,
@@ -11,6 +12,7 @@ import {
   canCloseProductionOrder,
   canReprintFrom,
   canTransitionJob,
+  planQualityReceipt,
   jobStatusesForBucket,
   nextJobStatus,
   type FifoResult,
@@ -457,6 +459,7 @@ export class ProductionService {
         entityId: check.id,
         newData: { productionJobId: job.id, result: input.result },
       });
+      await this.receiveFinishedGoods(tx, actor.id, job.orderItemId, check.id, input.result);
       return presentQuality(check);
     });
   }
@@ -553,6 +556,56 @@ export class ProductionService {
     if (!canTransitionJob(status, transition)) {
       throw apiError("conflict", "invalid_transition", `Cannot ${transition} a job in status ${status}.`);
     }
+  }
+
+  private async receiveFinishedGoods(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    orderItemId: string,
+    qualityCheckId: string,
+    result: QualityResult,
+  ): Promise<void> {
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "order_items" WHERE "id" = CAST(${orderItemId} AS uuid) FOR UPDATE
+    `;
+    if (locked.length === 0) throw apiError("not_found", "not_found", "Order item does not exist.");
+    const existing = await tx.finishedInventoryMovement.findFirst({
+      where: { orderItemId, movementType: FINISHED_MOVEMENT_IN_QUALITY },
+      select: { id: true },
+    });
+    const item = await tx.orderItem.findUniqueOrThrow({ where: { id: orderItemId } });
+    const planned = planQualityReceipt({
+      approved: result === "APPROVED",
+      alreadyReceived: existing !== null,
+      orderItemId,
+      productId: item.productId,
+      variantId: item.variantId,
+      quantity: item.quantity.toFixed(4),
+    });
+    if (!planned?.orderItemId) return;
+    const movement = await tx.finishedInventoryMovement.create({
+      data: {
+        productId: planned.productId,
+        variantId: planned.variantId,
+        orderItemId: planned.orderItemId,
+        movementType: planned.movementType,
+        quantity: planned.quantity,
+        qualityCheckId,
+        userId,
+      },
+    });
+    await this.audit.record(tx, {
+      userId,
+      action: "finished_inventory.received",
+      entityType: "finished_inventory_movement",
+      entityId: movement.id,
+      newData: {
+        orderItemId,
+        productId: planned.productId,
+        variantId: planned.variantId,
+        quantity: planned.quantity,
+      },
+    });
   }
 
   private async lockJob(tx: Prisma.TransactionClient, jobId: string) {
