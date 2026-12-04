@@ -2,6 +2,7 @@ import { apiGet } from "../../../lib/session";
 
 const PAGE_SIZE = 20;
 const MAX_PAGE = 10_000;
+const FILTER_MAX_LENGTH = 100;
 
 type AuditEvent = {
   id: string;
@@ -33,9 +34,13 @@ type AuditFilters = {
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<AuditSearch> }) {
   const params = await searchParams;
-  const action = single(params.action);
-  const entityType = single(params.entityType);
+  const rawAction = single(params.action);
+  const rawEntityType = single(params.entityType);
   const rawDate = single(params.date);
+  const actionInvalid = rawAction.length > FILTER_MAX_LENGTH;
+  const entityInvalid = rawEntityType.length > FILTER_MAX_LENGTH;
+  const action = actionInvalid ? "" : rawAction;
+  const entityType = entityInvalid ? "" : rawEntityType;
   const date = calendarDate(rawDate);
   const page = pageNumber(single(params.page));
   const filters: AuditFilters = { action, entityType, date: date ?? "" };
@@ -52,7 +57,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     return <p className="banner error">No tienes permiso para consultar la auditoría.</p>;
   }
 
-  const hasFilters = Boolean(action || entityType || rawDate);
+  const hasFilters = Boolean(rawAction || rawEntityType || rawDate);
   const pageCount = Math.max(1, Math.ceil(audit.total / PAGE_SIZE));
   const rangeStart = audit.events.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = (page - 1) * PAGE_SIZE + audit.events.length;
@@ -70,6 +75,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         entityTypes={optionsWithCurrent(audit.entityTypes, entityType)}
         hasFilters={hasFilters}
       />
+      {actionInvalid || entityInvalid ? (
+        <p className="banner error">La acción y la entidad admiten hasta 100 caracteres.</p>
+      ) : null}
       {rawDate && !date ? <p className="banner error">La fecha no es válida.</p> : null}
       {audit.events.length === 0 ? (
         <p className="empty">
@@ -114,7 +122,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           )}
           <span>
             {rangeStart}–{rangeEnd} de {audit.total}
-            {pageCount > 1 ? ` · Página ${Math.min(page, pageCount)} de ${pageCount}` : ""}
+            {pageCount > 1 || page > 1 ? ` · Página ${page} de ${pageCount}` : ""}
           </span>
           {page < pageCount ? (
             <a className="button secondary" href={auditHref(page + 1, filters)}>
