@@ -20,6 +20,9 @@ export {
   PERMISSION_ORDERS_READ,
   PERMISSION_PAYMENTS_MANAGE,
   PERMISSION_PAYMENTS_READ,
+  PERMISSION_DELIVERIES_MANAGE,
+  PERMISSION_DELIVERIES_READ,
+  PERMISSION_FINISHED_INVENTORY_READ,
   PERMISSION_PRODUCTION_MANAGE,
   PERMISSION_PRODUCTION_READ,
   PERMISSION_QUOTES_MANAGE,
@@ -167,3 +170,32 @@ export type {
   ProductionOrderStatus,
   QualityResult,
 } from "./production";
+
+export {
+  DELIVERY_LOCAL,
+  DELIVERY_OWN_COURIER,
+  DELIVERY_STATUSES,
+  DELIVERY_STATUS_DELIVERED,
+  DELIVERY_TYPES,
+  FINISHED_GOODS_CODES,
+  FINISHED_MOVEMENT_IN_QUALITY,
+  FINISHED_MOVEMENT_OUT_DELIVERY,
+  FINISHED_MOVEMENT_TYPES,
+  FinishedGoodsError,
+  lineIsDeliverable,
+  planDelivery,
+  planQualityReceipt,
+  stockPositions,
+} from "./finished-goods";
+
+export type {
+  DeliveryLinePlanInput,
+  DeliveryStatus,
+  DeliveryType,
+  FinishedGoodsCode,
+  FinishedMovement,
+  FinishedMovementType,
+  PlannedDelivery,
+  PlannedDeliveryIssue,
+  StockPosition,
+} from "./finished-goods";
