@@ -21,7 +21,7 @@ Test runner: npm run lint / typecheck / build (no web unit tests)
 - T4 [S3 S5] modals — migrate 10 primary creates — route: inline — status: done
 - T5 [S1] restyle — tables, detail Cards, badges, auth/landing — route: inline — status: done
 - T6 [S2] nav — Sheet mobile, icons, panel template transitions — route: inline — status: done
-- T7 [S1-S4] cleanup-verify — remove legacy CSS; lint/typecheck/build; code-review — route: inline — status: in_progress
+- T7 [S1-S4] cleanup-verify — remove legacy CSS; lint/typecheck/build; code-review — route: inline — status: done — commits: 5448319, follow-up FormDialog harden
 
 ## Log
 
