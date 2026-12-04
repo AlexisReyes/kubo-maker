@@ -62,6 +62,19 @@ export const PANEL_NAV: NavGroup[] = [
     items: [{ id: "production", label: "Taller", href: "/panel/production", permission: "production.read" }],
   },
   {
+    id: "fulfillment",
+    label: "Entregas",
+    items: [
+      {
+        id: "finished",
+        label: "Terminados",
+        href: "/panel/finished",
+        permission: "finished_inventory.read",
+      },
+      { id: "deliveries", label: "Entregas", href: "/panel/deliveries", permission: "deliveries.read" },
+    ],
+  },
+  {
     id: "admin",
     label: "Administración",
     items: [

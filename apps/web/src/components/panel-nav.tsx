@@ -4,6 +4,8 @@ import {
   CalculatorIcon,
   ClipboardListIcon,
   FactoryIcon,
+  PackageCheckIcon,
+  TruckIcon,
   FolderTreeIcon,
   HomeIcon,
   MenuIcon,
@@ -38,6 +40,8 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   costs: ReceiptIcon,
   calculate: CalculatorIcon,
   production: FactoryIcon,
+  finished: PackageCheckIcon,
+  deliveries: TruckIcon,
   users: UsersIcon,
   audit: ScrollTextIcon,
 };
