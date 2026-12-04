@@ -1,0 +1,73 @@
+export type NavMatch = "exact" | "prefix";
+
+export type NavItem = {
+  id: string;
+  label: string;
+  href: string;
+  permission?: string;
+  match?: NavMatch;
+};
+
+export type NavGroup = {
+  id: string;
+  label: string | null;
+  items: NavItem[];
+};
+
+export const PANEL_NAV: NavGroup[] = [
+  {
+    id: "home",
+    label: null,
+    items: [{ id: "home", label: "Inicio", href: "/panel", match: "exact" }],
+  },
+  {
+    id: "catalog",
+    label: "Catálogo",
+    items: [
+      { id: "categories", label: "Categorías", href: "/panel/categories", permission: "catalog.read" },
+      { id: "products", label: "Productos", href: "/panel/products", permission: "catalog.read" },
+    ],
+  },
+  {
+    id: "customers",
+    label: "Clientes",
+    items: [{ id: "customers", label: "Clientes", href: "/panel/customers", permission: "customers.read" }],
+  },
+  {
+    id: "inventory-costs",
+    label: "Inventario y costos",
+    items: [
+      { id: "materials", label: "Materiales", href: "/panel/materials", permission: "inventory.read" },
+      { id: "printers", label: "Impresoras", href: "/panel/printers", permission: "costs.read" },
+      { id: "costs", label: "Costos", href: "/panel/costs", permission: "costs.read", match: "exact" },
+      {
+        id: "calculate",
+        label: "Calcular precio",
+        href: "/panel/costs/calculate",
+        permission: "costs.calculate",
+      },
+    ],
+  },
+  {
+    id: "admin",
+    label: "Administración",
+    items: [
+      { id: "users", label: "Usuarios", href: "/panel/users", permission: "users.manage" },
+      { id: "audit", label: "Auditoría", href: "/panel/audit", permission: "audit.read" },
+    ],
+  },
+];
+
+export function filterNavByPermissions(permissions: string[]): NavGroup[] {
+  return PANEL_NAV.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.permission || permissions.includes(item.permission)),
+  })).filter((group) => group.items.length > 0);
+}
+
+export function isNavItemActive(pathname: string, item: NavItem): boolean {
+  if (item.match === "exact") {
+    return pathname === item.href;
+  }
+  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+}

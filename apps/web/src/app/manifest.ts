@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Plataforma operativa de Kubo Maker",
     start_url: "/panel",
     display: "standalone",
-    background_color: "#f5f6f7",
-    theme_color: "#315f8c",
+    background_color: "#f1ece6",
+    theme_color: "#2449a4",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
