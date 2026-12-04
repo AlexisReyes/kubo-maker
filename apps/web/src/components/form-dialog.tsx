@@ -2,6 +2,7 @@
 
 import { PlusIcon } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,22 +42,32 @@ export function FormDialog({
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     setPending(true);
-    const ok = await onSubmit(form);
-    setPending(false);
-    if (!ok) return;
-    formElement.reset();
-    setOpen(false);
+    try {
+      const ok = await onSubmit(form);
+      if (!ok) return;
+      formElement.reset();
+      setOpen(false);
+    } catch {
+      toast.error("No se pudo completar la acción.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function handleOpenChange(next: boolean) {
+    if (pending && !next) return;
+    setOpen(next);
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button type="button">
           <PlusIcon />
           {triggerLabel}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
