@@ -1,12 +1,13 @@
 import { CostsAdmin } from "../../../components/costs-admin";
 import { apiGet, requireSession } from "../../../lib/session";
+import { PermissionAlert } from "../../../components/permission-alert";
 
 type Named = { id: string; name: string; variants?: Array<{ id: string; name: string }> };
 
 export default async function CostsPage() {
   const session = await requireSession();
   if (!session.permissions.includes("costs.read")) {
-    return <p className="banner error">No tienes permiso para consultar los costos.</p>;
+    return <PermissionAlert message="No tienes permiso para consultar los costos." />;
   }
   const [settings, margins, categories, products] = await Promise.all([
     apiGet<{ current: Parameters<typeof CostsAdmin>[0]["current"]; history: Parameters<typeof CostsAdmin>[0]["history"] }>(
@@ -16,11 +17,9 @@ export default async function CostsPage() {
     apiGet<{ categories: Named[] }>("/categories?includeInactive=true"),
     apiGet<{ products: Named[] }>("/products?limit=100&includeInactive=true"),
   ]);
-  if (!settings || !margins) return <p className="banner error">No tienes permiso para consultar los costos.</p>;
+  if (!settings || !margins) return <PermissionAlert message="No tienes permiso para consultar los costos." />;
   return (
-    <section className="stack">
-      <h1>Costos</h1>
-      <CostsAdmin
+    <CostsAdmin
         current={settings.current}
         history={settings.history}
         margins={margins.margins}
@@ -31,6 +30,5 @@ export default async function CostsPage() {
         )}
         canManage={session.permissions.includes("costs.manage")}
       />
-    </section>
   );
 }

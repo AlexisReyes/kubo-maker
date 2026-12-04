@@ -5,6 +5,7 @@ import {
   type ProductionOrderDetail,
 } from "../../../../components/production-detail-admin";
 import { apiGet, requireSession } from "../../../../lib/session";
+import { PermissionAlert } from "../../../../components/permission-alert";
 
 type MaterialPayload = { materials: Array<{ id: string; name: string; isActive: boolean }> };
 type PrinterPayload = { printers: Array<{ id: string; name: string; isActive: boolean }> };
@@ -14,7 +15,7 @@ export default async function ProductionDetailPage({ params }: { params: Promise
   const { id } = await params;
   const order = await apiGet<ProductionOrderDetail>(`/production/orders/${id}`);
   if (!order) {
-    return <p className="banner error">No tienes permiso para consultar esta orden o no existe.</p>;
+    return <PermissionAlert message="No tienes permiso para consultar esta orden o no existe." />;
   }
   const materials = (await apiGet<MaterialPayload>("/materials")) ?? { materials: [] };
   const printers = (await apiGet<PrinterPayload>("/costs/printers")) ?? { printers: [] };

@@ -2,8 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { Field, SelectControl } from "@/components/field";
+import { FormDialog } from "@/components/form-dialog";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 import type { ManagedCategory } from "./categories-admin";
 
 export type ManagedProduct = {
@@ -27,8 +36,6 @@ export function ProductsAdmin({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const activeCategories = categories.filter((category) => category.isActive);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -38,13 +45,8 @@ export function ProductsAdmin({
     );
   }, [products, query]);
 
-  async function createProduct(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canManage) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setPending(true);
-    setError(null);
+  async function createProduct(form: FormData) {
+    if (!canManage) return false;
     const result = await mutate("/api/v1/products", "POST", {
       categoryId: form.get("categoryId"),
       name: form.get("name"),
@@ -54,98 +56,101 @@ export function ProductsAdmin({
       salePrice: form.get("salePrice"),
       productType: form.get("productType"),
     });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    formElement.reset();
+    if (!notifyResult(result, "Producto creado.")) return false;
     router.refresh();
+    return true;
   }
 
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      {canManage ? (
-        <form className="form grid" method="post" onSubmit={createProduct}>
-          <h2>Nuevo producto</h2>
-          <label>
-            Nombre
-            <input name="name" required maxLength={200} />
-          </label>
-          <label>
-            SKU
-            <input name="sku" required maxLength={100} />
-          </label>
-          <label>
-            Precio
-            <input name="salePrice" type="number" min="0" step="0.01" required />
-          </label>
-          <label>
-            Tipo
-            <select name="productType" defaultValue="STANDARD">
-              <option value="STANDARD">Propio</option>
-              <option value="CUSTOM">Personalizado</option>
-            </select>
-          </label>
-          <label>
-            Categoría
-            <select name="categoryId" required defaultValue={activeCategories[0]?.id ?? ""}>
-              {activeCategories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Descripción
-            <input name="description" maxLength={5000} />
-          </label>
-          <label>
-            Características
-            <input name="characteristics" maxLength={5000} />
-          </label>
-          <button type="submit" disabled={pending || activeCategories.length === 0}>
-            {pending ? "Guardando…" : "Crear producto"}
-          </button>
-        </form>
-      ) : null}
+    <section className="grid gap-4">
+      <PageHeader
+        title="Productos"
+        actions={
+          canManage ? (
+            <FormDialog
+              triggerLabel="Nuevo producto"
+              title="Nuevo producto"
+              submitLabel="Crear producto"
+              onSubmit={createProduct}
+            >
+              <Field label="Nombre">
+                <Input name="name" required maxLength={200} />
+              </Field>
+              <Field label="SKU">
+                <Input name="sku" required maxLength={100} />
+              </Field>
+              <Field label="Precio">
+                <Input name="salePrice" type="number" min="0" step="0.01" required />
+              </Field>
+              <Field label="Tipo">
+                <SelectControl name="productType" defaultValue="STANDARD">
+                  <option value="STANDARD">Propio</option>
+                  <option value="CUSTOM">Personalizado</option>
+                </SelectControl>
+              </Field>
+              <Field label="Categoría">
+                <SelectControl name="categoryId" required defaultValue={activeCategories[0]?.id ?? ""}>
+                  {activeCategories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </SelectControl>
+              </Field>
+              <Field label="Descripción">
+                <Input name="description" maxLength={5000} />
+              </Field>
+              <Field label="Características">
+                <Input name="characteristics" maxLength={5000} />
+              </Field>
+            </FormDialog>
+          ) : null
+        }
+      />
 
-      <label>
-        Buscar
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, SKU o categoría" />
-      </label>
+      <Field label="Buscar">
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Nombre, SKU o categoría"
+        />
+      </Field>
 
       {visible.length === 0 ? (
-        <p className="empty">No hay productos que coincidan con la búsqueda.</p>
+        <EmptyState message="No hay productos que coincidan con la búsqueda." />
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>SKU</th>
-                <th>Categoría</th>
-                <th>Precio</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((product) => (
-                <tr key={product.id}>
-                  <td>
-                    <Link href={`/panel/products/${product.id}`}>{product.name}</Link>
-                  </td>
-                  <td>{product.sku}</td>
-                  <td>{product.category.name}</td>
-                  <td>${product.salePrice}</td>
-                  <td>{product.isActive ? "Activo" : "Inactivo"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>SKU</TableHead>
+                  <TableHead>Categoría</TableHead>
+                  <TableHead>Precio</TableHead>
+                  <TableHead>Estado</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((product) => (
+                  <TableRow key={product.id}>
+                    <TableCell>
+                      <Link href={`/panel/products/${product.id}`} className="font-medium hover:underline">
+                        {product.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{product.sku}</TableCell>
+                    <TableCell>{product.category.name}</TableCell>
+                    <TableCell>${product.salePrice}</TableCell>
+                    <TableCell>
+                      <StatusBadge active={product.isActive} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </section>
   );

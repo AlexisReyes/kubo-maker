@@ -1,20 +1,25 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { authClient } from "../lib/auth-client";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth-client";
 
 export function LogoutButton() {
   const router = useRouter();
+  const [pending, setPending] = useState(false);
 
-  async function logout() {
+  async function onLogout() {
+    setPending(true);
     await authClient.signOut();
+    setPending(false);
     router.push("/login");
     router.refresh();
   }
 
   return (
-    <button type="button" className="secondary" onClick={() => void logout()}>
-      Cerrar sesión
-    </button>
+    <Button type="button" variant="outline" disabled={pending} onClick={() => void onLogout()}>
+      {pending ? "Saliendo…" : "Cerrar sesión"}
+    </Button>
   );
 }

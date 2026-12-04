@@ -4,24 +4,20 @@ import {
 } from "../../../../components/customer-detail-admin";
 import type { ManagedCustomer } from "../../../../components/customers-admin";
 import { apiGet, requireSession } from "../../../../lib/session";
+import { PermissionAlert } from "../../../../components/permission-alert";
 
 export default async function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession();
   const canRead = session.permissions.includes("customers.read");
   const canManage = session.permissions.includes("customers.manage");
   if (!canRead) {
-    return <p className="banner error">No tienes permiso para consultar clientes.</p>;
+    return <PermissionAlert message="No tienes permiso para consultar clientes." />;
   }
   const { id } = await params;
   const customer = await apiGet<ManagedCustomer>(`/customers/${id}`);
   const history = await apiGet<CustomerHistory>(`/customers/${id}/history`);
   if (!customer || !history) {
-    return <p className="banner error">No se pudo cargar el cliente.</p>;
+    return <PermissionAlert message="No se pudo cargar el cliente." />;
   }
-  return (
-    <section className="stack">
-      <h1>Cliente</h1>
-      <CustomerDetailAdmin customer={customer} history={history} canManage={canManage} />
-    </section>
-  );
+  return <CustomerDetailAdmin customer={customer} history={history} canManage={canManage} />;
 }

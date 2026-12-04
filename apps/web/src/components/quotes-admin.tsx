@@ -2,8 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { toast } from "sonner";
+import { EmptyState } from "@/components/empty-state";
+import { Field, SelectControl } from "@/components/field";
+import { FormDialog } from "@/components/form-dialog";
+import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 
 export type QuoteSummary = {
   id: string;
@@ -44,25 +53,19 @@ export function QuotesAdmin({
   canDiscount: boolean;
 }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
 
-  async function createQuote(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canManage) return;
-    const form = new FormData(event.currentTarget);
+  async function createQuote(form: FormData) {
+    if (!canManage) return false;
     const productId = String(form.get("productId") || "");
     const product = products.find((item) => item.id === productId);
     if (!product) {
-      setError("Selecciona un producto.");
-      return;
+      toast.error("Selecciona un producto.");
+      return false;
     }
     const quantity = String(form.get("quantity") || "1");
     const unitPrice = String(form.get("unitPrice") || product.salePrice);
     const discountType = String(form.get("discountType") || "");
     const discountValue = String(form.get("discountValue") || "");
-    setPending(true);
-    setError(null);
     const result = await mutate("/api/v1/quotes", "POST", {
       customerId: form.get("customerId"),
       notes: form.get("notes") || null,
@@ -82,101 +85,118 @@ export function QuotesAdmin({
         },
       ],
     });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, "Cotización creada.")) return false;
     const created = result.payload as { id: string };
     router.push(`/panel/quotes/${created.id}`);
     router.refresh();
+    return true;
   }
 
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      {canManage ? (
-        <form className="form grid" onSubmit={createQuote}>
-          <h2>Nueva cotización</h2>
-          <label>
-            Cliente
-            <select name="customerId" required>
-              <option value="">Selecciona…</option>
-              {customers
-                .filter((customer) => customer.isActive)
-                .map((customer) => (
-                  <option key={customer.id} value={customer.id}>
-                    {customer.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Producto
-            <select name="productId" required>
-              <option value="">Selecciona…</option>
-              {products
-                .filter((product) => product.isActive)
-                .map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name} ({product.sku}) — ${product.salePrice}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Cantidad
-            <input name="quantity" defaultValue="1" required />
-          </label>
-          <label>
-            Precio unitario
-            <input name="unitPrice" placeholder="Hereda del producto si lo dejas y eliges otro" />
-          </label>
-          <label>
-            Vigencia
-            <input name="validUntil" type="date" />
-          </label>
-          {canDiscount ? (
-            <>
-              <label>
-                Descuento del documento
-                <select name="discountType" defaultValue="">
-                  <option value="">Sin descuento</option>
-                  <option value="PERCENT">Porcentaje</option>
-                  <option value="FIXED">Importe fijo</option>
-                </select>
-              </label>
-              <label>
-                Valor del descuento
-                <input name="discountValue" />
-              </label>
-              <label>
-                Motivo
-                <input name="discountReason" maxLength={500} />
-              </label>
-            </>
-          ) : null}
-          <label>
-            Notas
-            <input name="notes" maxLength={5000} />
-          </label>
-          <button type="submit" disabled={pending}>
-            {pending ? "Creando…" : "Crear borrador"}
-          </button>
-        </form>
-      ) : null}
+    <section className="grid gap-4">
+      <PageHeader
+        title="Cotizaciones"
+        actions={
+          canManage ? (
+            <FormDialog
+              triggerLabel="Nueva cotización"
+              title="Nueva cotización"
+              submitLabel="Crear borrador"
+              pendingLabel="Creando…"
+              onSubmit={createQuote}
+            >
+              <Field label="Cliente">
+                <SelectControl name="customerId" required defaultValue="">
+                  <option value="">Selecciona…</option>
+                  {customers
+                    .filter((customer) => customer.isActive)
+                    .map((customer) => (
+                      <option key={customer.id} value={customer.id}>
+                        {customer.name}
+                      </option>
+                    ))}
+                </SelectControl>
+              </Field>
+              <Field label="Producto">
+                <SelectControl name="productId" required defaultValue="">
+                  <option value="">Selecciona…</option>
+                  {products
+                    .filter((product) => product.isActive)
+                    .map((product) => (
+                      <option key={product.id} value={product.id}>
+                        {product.name} ({product.sku}) — ${product.salePrice}
+                      </option>
+                    ))}
+                </SelectControl>
+              </Field>
+              <Field label="Cantidad">
+                <Input name="quantity" defaultValue="1" required />
+              </Field>
+              <Field label="Precio unitario">
+                <Input name="unitPrice" placeholder="Hereda del producto si lo dejas vacío" />
+              </Field>
+              <Field label="Vigencia">
+                <Input name="validUntil" type="date" />
+              </Field>
+              {canDiscount ? (
+                <>
+                  <Field label="Descuento del documento">
+                    <SelectControl name="discountType" defaultValue="">
+                      <option value="">Sin descuento</option>
+                      <option value="PERCENT">Porcentaje</option>
+                      <option value="FIXED">Importe fijo</option>
+                    </SelectControl>
+                  </Field>
+                  <Field label="Valor del descuento">
+                    <Input name="discountValue" />
+                  </Field>
+                  <Field label="Motivo">
+                    <Input name="discountReason" maxLength={500} />
+                  </Field>
+                </>
+              ) : null}
+              <Field label="Notas">
+                <Input name="notes" maxLength={5000} />
+              </Field>
+            </FormDialog>
+          ) : null
+        }
+      />
 
-      <ul className="list">
-        {quotes.map((quote) => (
-          <li key={quote.id}>
-            <Link href={`/panel/quotes/${quote.id}`}>
-              {quote.folio} — {quote.customerName ?? quote.customerId} — {quote.status} — $
-              {quote.total}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {quotes.length === 0 ? <p className="empty">No hay cotizaciones todavía.</p> : null}
+      {quotes.length === 0 ? (
+        <EmptyState message="No hay cotizaciones todavía." />
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Folio</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead>Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {quotes.map((quote) => (
+                  <TableRow key={quote.id}>
+                    <TableCell>
+                      <Link href={`/panel/quotes/${quote.id}`} className="font-medium hover:underline">
+                        {quote.folio}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{quote.customerName ?? quote.customerId}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{quote.status}</Badge>
+                    </TableCell>
+                    <TableCell>${quote.total}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </section>
   );
 }

@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { authClient } from "../lib/auth-client";
+import { Field } from "@/components/field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { authClient } from "@/lib/auth-client";
 
 export function ForgotPasswordForm() {
   const [error, setError] = useState<string | null>(null);
@@ -27,23 +31,28 @@ export function ForgotPasswordForm() {
 
   if (accepted) {
     return (
-      <p className="banner">
-        Si la cuenta existe, preparamos instrucciones de recuperación. En este entorno local el
-        enlace queda en el adaptador simulado y no se envía un correo real.
-      </p>
+      <Alert>
+        <AlertDescription>
+          Si la cuenta existe, preparamos instrucciones de recuperación. En este entorno local el
+          enlace queda en el adaptador simulado y no se envía un correo real.
+        </AlertDescription>
+      </Alert>
     );
   }
 
   return (
-    <form className="form" onSubmit={onSubmit}>
-      {error ? <p className="banner error">{error}</p> : null}
-      <label>
-        Correo
-        <input name="email" type="email" autoComplete="username" required />
-      </label>
-      <button type="submit" disabled={pending}>
+    <form className="grid gap-4" onSubmit={onSubmit}>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Field label="Correo">
+        <Input name="email" type="email" autoComplete="username" required />
+      </Field>
+      <Button type="submit" disabled={pending}>
         {pending ? "Enviando…" : "Solicitar recuperación"}
-      </button>
+      </Button>
     </form>
   );
 }

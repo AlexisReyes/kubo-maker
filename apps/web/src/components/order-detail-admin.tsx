@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { EmptyState } from "@/components/empty-state";
+import { Field, SelectControl } from "@/components/field";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 
 export type OrderDetail = {
   id: string;
@@ -52,7 +61,6 @@ export function OrderDetailAdmin({
   canPay: boolean;
 }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function registerPayment(event: FormEvent<HTMLFormElement>) {
@@ -61,7 +69,6 @@ export function OrderDetailAdmin({
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     setPending(true);
-    setError(null);
     const paidAtLocal = String(form.get("paidAt") || "");
     const paidAt = paidAtLocal ? new Date(paidAtLocal).toISOString() : new Date().toISOString();
     const result = await mutate("/api/v1/payments", "POST", {
@@ -73,92 +80,137 @@ export function OrderDetailAdmin({
       notes: form.get("notes") || null,
     });
     setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, "Pago registrado.")) return;
     formElement.reset();
     router.refresh();
   }
 
+  const paymentSummary = `Total $${order.total}. Pagado $${order.paidTotal}. Saldo $${order.balance} (${order.paymentCoverage}).`;
+
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      <p>
-        <strong>{order.folio}</strong> — {order.status}
-        {order.customerName ? ` — ${order.customerName}` : null}
-      </p>
-      {order.quoteId ? (
-        <p>
-          Cotización: <Link href={`/panel/quotes/${order.quoteId}`}>{order.quoteFolio ?? order.quoteId}</Link>
-        </p>
-      ) : null}
-      <p>
-        Total ${order.total}. Pagado ${order.paidTotal}. Saldo ${order.balance} ({order.paymentCoverage}).
-      </p>
-      <p>
-        Entrega: {order.deliveryName}
-        {order.deliveryPhone ? ` · ${order.deliveryPhone}` : ""}. {order.deliveryAddress.line1}
-        {order.deliveryAddress.line2 ? `, ${order.deliveryAddress.line2}` : ""},{" "}
-        {order.deliveryAddress.city}, {order.deliveryAddress.state}
-        {order.deliveryAddress.postalCode ? ` ${order.deliveryAddress.postalCode}` : ""}.
-      </p>
+    <section className="grid gap-4">
+      <PageHeader
+        title={order.folio}
+        description={[order.customerName, paymentSummary].filter(Boolean).join(" — ")}
+        actions={<Badge variant="secondary">{order.status}</Badge>}
+      />
 
-      <h2>Partidas</h2>
-      <ul className="list">
-        {order.items.map((item) => (
-          <li key={item.id}>
-            {item.descriptionSnapshot} × {item.quantity} @ ${item.unitPrice} = ${item.lineTotal}
-          </li>
-        ))}
-      </ul>
+      <Card>
+        <CardContent className="grid gap-2 pt-6 text-sm">
+          {order.quoteId ? (
+            <p>
+              Cotización:{" "}
+              <Link href={`/panel/quotes/${order.quoteId}`} className="font-medium hover:underline">
+                {order.quoteFolio ?? order.quoteId}
+              </Link>
+            </p>
+          ) : null}
+          <p>
+            Entrega: {order.deliveryName}
+            {order.deliveryPhone ? ` · ${order.deliveryPhone}` : ""}. {order.deliveryAddress.line1}
+            {order.deliveryAddress.line2 ? `, ${order.deliveryAddress.line2}` : ""},{" "}
+            {order.deliveryAddress.city}, {order.deliveryAddress.state}
+            {order.deliveryAddress.postalCode ? ` ${order.deliveryAddress.postalCode}` : ""}.
+          </p>
+        </CardContent>
+      </Card>
 
-      <h2>Pagos</h2>
-      <ul className="list">
-        {order.payments.map((payment) => (
-          <li key={payment.id}>
-            {payment.paymentMethod} — ${payment.amount} — {payment.paidAt}
-            {payment.reference ? ` — ${payment.reference}` : ""}
-          </li>
-        ))}
-      </ul>
-      {order.payments.length === 0 ? <p className="empty">Sin pagos registrados.</p> : null}
+      <Card>
+        <CardHeader>
+          <CardTitle>Partidas</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Descripción</TableHead>
+                <TableHead>Cant.</TableHead>
+                <TableHead>P. unit.</TableHead>
+                <TableHead>Total</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {order.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>{item.descriptionSnapshot}</TableCell>
+                  <TableCell>{item.quantity}</TableCell>
+                  <TableCell>${item.unitPrice}</TableCell>
+                  <TableCell>${item.lineTotal}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Pagos</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {order.payments.length === 0 ? (
+            <EmptyState message="Sin pagos registrados." />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Método</TableHead>
+                  <TableHead>Importe</TableHead>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Referencia</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {order.payments.map((payment) => (
+                  <TableRow key={payment.id}>
+                    <TableCell>{payment.paymentMethod}</TableCell>
+                    <TableCell>${payment.amount}</TableCell>
+                    <TableCell>{payment.paidAt}</TableCell>
+                    <TableCell>{payment.reference ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       {canPay && order.balance !== "0.00" ? (
-        <form className="form grid" onSubmit={registerPayment}>
-          <h2>Registrar pago</h2>
-          <label>
-            Método
-            <select name="paymentMethod" required defaultValue="CASH">
-              <option value="CASH">Efectivo</option>
-              <option value="BANK_TRANSFER">Transferencia</option>
-              <option value="CARD">Tarjeta</option>
-            </select>
-          </label>
-          <label>
-            Importe
-            <input name="amount" required defaultValue={order.balance} />
-          </label>
-          <label>
-            Fecha
-            <input
-              name="paidAt"
-              type="datetime-local"
-              defaultValue={new Date().toISOString().slice(0, 16)}
-            />
-          </label>
-          <label>
-            Referencia
-            <input name="reference" maxLength={150} />
-          </label>
-          <label>
-            Notas
-            <input name="notes" maxLength={2000} />
-          </label>
-          <button type="submit" disabled={pending}>
-            {pending ? "Registrando…" : "Registrar pago"}
-          </button>
-        </form>
+        <Card>
+          <CardHeader>
+            <CardTitle>Registrar pago</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="grid gap-4" onSubmit={registerPayment}>
+              <Field label="Método">
+                <SelectControl name="paymentMethod" required defaultValue="CASH">
+                  <option value="CASH">Efectivo</option>
+                  <option value="BANK_TRANSFER">Transferencia</option>
+                  <option value="CARD">Tarjeta</option>
+                </SelectControl>
+              </Field>
+              <Field label="Importe">
+                <Input name="amount" required defaultValue={order.balance} />
+              </Field>
+              <Field label="Fecha">
+                <Input
+                  name="paidAt"
+                  type="datetime-local"
+                  defaultValue={new Date().toISOString().slice(0, 16)}
+                />
+              </Field>
+              <Field label="Referencia">
+                <Input name="reference" maxLength={150} />
+              </Field>
+              <Field label="Notas">
+                <Input name="notes" maxLength={2000} />
+              </Field>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Registrando…" : "Registrar pago"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       ) : null}
     </section>
   );

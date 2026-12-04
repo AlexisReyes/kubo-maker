@@ -1,8 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { Field, SelectControl } from "@/components/field";
+import { FormDialog } from "@/components/form-dialog";
+import { PageHeader } from "@/components/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 
 type Settings = {
   id: string;
@@ -48,15 +57,10 @@ export function CostsAdmin({
   canManage: boolean;
 }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const [scope, setScope] = useState("CATEGORY");
+  const options = scope === "PRODUCT" ? products : scope === "VARIANT" ? variants : categories;
 
-  async function saveSettings(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setPending(true);
-    setError(null);
+  async function saveSettings(form: FormData) {
     const result = await mutate("/api/v1/costs/settings", "POST", {
       electricityPriceKwh: form.get("electricityPriceKwh"),
       laborRateHour: form.get("laborRateHour"),
@@ -64,18 +68,12 @@ export function CostsAdmin({
       defaultMargin: form.get("defaultMargin"),
       roundingMode: form.get("roundingMode"),
     });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, "Configuración publicada.")) return false;
     router.refresh();
+    return true;
   }
 
-  async function saveMargin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
+  async function saveMargin(form: FormData) {
     const scopeId = String(form.get("scopeId") ?? "");
     const body =
       scope === "PRODUCT"
@@ -83,157 +81,196 @@ export function CostsAdmin({
         : scope === "VARIANT"
           ? { scopeType: "VARIANT", variantId: scopeId, marginPercentage: form.get("marginPercentage") }
           : { scopeType: "CATEGORY", categoryId: scopeId, marginPercentage: form.get("marginPercentage") };
-    setPending(true);
-    setError(null);
     const result = await mutate("/api/v1/costs/margins", "POST", body);
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    formElement.reset();
+    if (!notifyResult(result, "Margen guardado.")) return false;
     router.refresh();
+    return true;
   }
 
-  const options = scope === "PRODUCT" ? products : scope === "VARIANT" ? variants : categories;
-
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      <div className="banner">
-        {current ? (
-          <p>
-            Vigente desde {new Date(current.effectiveFrom).toLocaleString("es-MX")}: energía $
-            {current.electricityPriceKwh}/kWh · mano de obra ${current.laborRateHour}/h · desperdicio{" "}
-            {current.globalWastePercentage}% · margen {current.defaultMargin}% ·{" "}
-            {roundingLabel[current.roundingMode] ?? current.roundingMode}
-          </p>
-        ) : (
-          <p>Todavía no hay una configuración de costos.</p>
-        )}
-      </div>
-      {canManage ? (
-        <form className="form grid" onSubmit={saveSettings}>
-          <h2>Nueva configuración</h2>
-          <p className="meta">No modifica cálculos anteriores. El precio de venta del catálogo tampoco cambia.</p>
-          <label>
-            Energía ($/kWh)
-            <input name="electricityPriceKwh" type="number" min="0" step="0.0001" required defaultValue={current?.electricityPriceKwh} />
-          </label>
-          <label>
-            Mano de obra ($/h)
-            <input name="laborRateHour" type="number" min="0" step="0.0001" required defaultValue={current?.laborRateHour} />
-          </label>
-          <label>
-            Desperdicio global %
-            <input name="globalWastePercentage" type="number" min="0" step="0.0001" required defaultValue={current?.globalWastePercentage ?? "0"} />
-          </label>
-          <label>
-            Margen objetivo %
-            <input name="defaultMargin" type="number" min="0" max="99.9999" step="0.0001" required defaultValue={current?.defaultMargin} />
-          </label>
-          <label>
-            Redondeo
-            <select name="roundingMode" defaultValue={current?.roundingMode ?? "INTEGER"}>
-              <option value="INTEGER">Pesos enteros</option>
-              <option value="MULTIPLE_OF_5">Múltiplos de 5</option>
-              <option value="MULTIPLE_OF_10">Múltiplos de 10</option>
-            </select>
-          </label>
-          <button type="submit" disabled={pending}>
-            {pending ? "Guardando…" : "Publicar configuración"}
-          </button>
-        </form>
-      ) : null}
+    <section className="grid gap-4">
+      <PageHeader
+        title="Costos"
+        actions={
+          canManage ? (
+            <>
+              <FormDialog
+                triggerLabel="Nueva configuración"
+                title="Nueva configuración"
+                description="No modifica cálculos anteriores. El precio de venta del catálogo tampoco cambia."
+                submitLabel="Publicar configuración"
+                onSubmit={saveSettings}
+              >
+                <Field label="Energía ($/kWh)">
+                  <Input
+                    name="electricityPriceKwh"
+                    type="number"
+                    min="0"
+                    step="0.0001"
+                    required
+                    defaultValue={current?.electricityPriceKwh}
+                  />
+                </Field>
+                <Field label="Mano de obra ($/h)">
+                  <Input
+                    name="laborRateHour"
+                    type="number"
+                    min="0"
+                    step="0.0001"
+                    required
+                    defaultValue={current?.laborRateHour}
+                  />
+                </Field>
+                <Field label="Desperdicio global %">
+                  <Input
+                    name="globalWastePercentage"
+                    type="number"
+                    min="0"
+                    step="0.0001"
+                    required
+                    defaultValue={current?.globalWastePercentage ?? "0"}
+                  />
+                </Field>
+                <Field label="Margen objetivo %">
+                  <Input
+                    name="defaultMargin"
+                    type="number"
+                    min="0"
+                    max="99.9999"
+                    step="0.0001"
+                    required
+                    defaultValue={current?.defaultMargin}
+                  />
+                </Field>
+                <Field label="Redondeo">
+                  <SelectControl name="roundingMode" defaultValue={current?.roundingMode ?? "INTEGER"}>
+                    <option value="INTEGER">Pesos enteros</option>
+                    <option value="MULTIPLE_OF_5">Múltiplos de 5</option>
+                    <option value="MULTIPLE_OF_10">Múltiplos de 10</option>
+                  </SelectControl>
+                </Field>
+              </FormDialog>
+              <FormDialog
+                triggerLabel="Margen específico"
+                title="Margen específico"
+                submitLabel="Guardar margen"
+                onSubmit={saveMargin}
+              >
+                <Field label="Alcance">
+                  <SelectControl
+                    name="scopeType"
+                    value={scope}
+                    onChange={(event) => setScope(event.target.value)}
+                  >
+                    <option value="CATEGORY">Categoría</option>
+                    <option value="PRODUCT">Producto</option>
+                    <option value="VARIANT">Variante</option>
+                  </SelectControl>
+                </Field>
+                <Field label="Registro">
+                  <SelectControl name="scopeId" required defaultValue={options[0]?.id ?? ""}>
+                    {options.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </SelectControl>
+                </Field>
+                <Field label="Margen %">
+                  <Input name="marginPercentage" type="number" min="0" max="99.9999" step="0.0001" required />
+                </Field>
+              </FormDialog>
+            </>
+          ) : null
+        }
+      />
 
-      {canManage ? (
-        <form className="form grid" onSubmit={saveMargin}>
-          <h2>Margen específico</h2>
-          <label>
-            Alcance
-            <select name="scopeType" value={scope} onChange={(event) => setScope(event.target.value)}>
-              <option value="CATEGORY">Categoría</option>
-              <option value="PRODUCT">Producto</option>
-              <option value="VARIANT">Variante</option>
-            </select>
-          </label>
-          <label>
-            Registro
-            <select name="scopeId" required>
-              {options.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Margen %
-            <input name="marginPercentage" type="number" min="0" max="99.9999" step="0.0001" required />
-          </label>
-          <button type="submit" disabled={pending || options.length === 0}>
-            Guardar margen
-          </button>
-        </form>
-      ) : null}
+      <Alert>
+        <AlertDescription>
+          {current ? (
+            <>
+              Vigente desde {new Date(current.effectiveFrom).toLocaleString("es-MX")}: energía $
+              {current.electricityPriceKwh}/kWh · mano de obra ${current.laborRateHour}/h · desperdicio{" "}
+              {current.globalWastePercentage}% · margen {current.defaultMargin}% ·{" "}
+              {roundingLabel[current.roundingMode] ?? current.roundingMode}
+            </>
+          ) : (
+            "Todavía no hay una configuración de costos."
+          )}
+        </AlertDescription>
+      </Alert>
 
-      <h2>Márgenes</h2>
-      {margins.length === 0 ? <p className="empty">Sin márgenes específicos.</p> : null}
-      {margins.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Alcance</th>
-                <th>Registro</th>
-                <th>Margen</th>
-                <th>Desde</th>
-              </tr>
-            </thead>
-            <tbody>
-              {margins.map((margin) => (
-                <tr key={margin.id}>
-                  <td>{margin.scopeType}</td>
-                  <td>{margin.label}</td>
-                  <td>{margin.marginPercentage}%</td>
-                  <td>{new Date(margin.effectiveFrom).toLocaleString("es-MX")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+      <Card>
+        <CardHeader>
+          <CardTitle>Márgenes</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {margins.length === 0 ? (
+            <div className="px-6 pb-6">
+              <EmptyState message="Sin márgenes específicos." />
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Alcance</TableHead>
+                  <TableHead>Registro</TableHead>
+                  <TableHead>Margen</TableHead>
+                  <TableHead>Desde</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {margins.map((margin) => (
+                  <TableRow key={margin.id}>
+                    <TableCell>{margin.scopeType}</TableCell>
+                    <TableCell>{margin.label}</TableCell>
+                    <TableCell>{margin.marginPercentage}%</TableCell>
+                    <TableCell>{new Date(margin.effectiveFrom).toLocaleString("es-MX")}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
-      <h2>Historial de configuración</h2>
-      {history.length === 0 ? <p className="empty">Sin historial.</p> : null}
-      {history.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Desde</th>
-                <th>$/kWh</th>
-                <th>Mano de obra</th>
-                <th>Desperdicio</th>
-                <th>Margen</th>
-                <th>Redondeo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((item) => (
-                <tr key={item.id}>
-                  <td>{new Date(item.effectiveFrom).toLocaleString("es-MX")}</td>
-                  <td>{item.electricityPriceKwh}</td>
-                  <td>{item.laborRateHour}</td>
-                  <td>{item.globalWastePercentage}%</td>
-                  <td>{item.defaultMargin}%</td>
-                  <td>{roundingLabel[item.roundingMode] ?? item.roundingMode}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+      <Card>
+        <CardHeader>
+          <CardTitle>Historial de configuración</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {history.length === 0 ? (
+            <div className="px-6 pb-6">
+              <EmptyState message="Sin historial." />
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Desde</TableHead>
+                  <TableHead>$/kWh</TableHead>
+                  <TableHead>Mano de obra</TableHead>
+                  <TableHead>Desperdicio</TableHead>
+                  <TableHead>Margen</TableHead>
+                  <TableHead>Redondeo</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {history.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>{new Date(item.effectiveFrom).toLocaleString("es-MX")}</TableCell>
+                    <TableCell>{item.electricityPriceKwh}</TableCell>
+                    <TableCell>{item.laborRateHour}</TableCell>
+                    <TableCell>{item.globalWastePercentage}%</TableCell>
+                    <TableCell>{item.defaultMargin}%</TableCell>
+                    <TableCell>{roundingLabel[item.roundingMode] ?? item.roundingMode}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }

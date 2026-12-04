@@ -1,8 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { EmptyState } from "@/components/empty-state";
+import { Field } from "@/components/field";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 import type { ManagedCustomer } from "./customers-admin";
 
 export type CustomerHistoryEntry = {
@@ -28,15 +37,14 @@ export function CustomerDetailAdmin({
   canManage: boolean;
 }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setPending(true);
-    setError(null);
     const result = await mutate(`/api/v1/customers/${customer.id}`, "PATCH", {
       name: form.get("name"),
       phone: form.get("phone") || null,
@@ -44,106 +52,117 @@ export function CustomerDetailAdmin({
       notes: form.get("notes") || null,
     });
     setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, "Cliente actualizado.")) return;
     router.refresh();
   }
 
   async function setActive() {
     if (!canManage) return;
-    setError(null);
     const result = await mutate(`/api/v1/customers/${customer.id}/active`, "PATCH", {
       isActive: !customer.isActive,
     });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, customer.isActive ? "Cliente desactivado." : "Cliente activado.")) return;
     router.refresh();
   }
 
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      <div className="banner">
-        <p>
-          <strong>{customer.name}</strong> · {customer.isActive ? "Activo" : "Inactivo"}
-        </p>
-        <p className="meta">
-          {customer.phone ?? "Sin teléfono"} · {customer.email ?? "Sin correo"}
-        </p>
-        {customer.notes ? <p>{customer.notes}</p> : null}
-        {canManage ? (
-          <button type="button" className="secondary" onClick={() => void setActive()}>
-            {customer.isActive ? "Desactivar cliente" : "Activar cliente"}
-          </button>
-        ) : null}
-      </div>
+    <section className="grid gap-4">
+      <PageHeader
+        title={customer.name}
+        description={`${customer.phone ?? "Sin teléfono"} · ${customer.email ?? "Sin correo"}`}
+        actions={
+          <>
+            <StatusBadge active={customer.isActive} />
+            {canManage ? (
+              <Button type="button" variant="outline" onClick={() => void setActive()}>
+                {customer.isActive ? "Desactivar cliente" : "Activar cliente"}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-      {canManage ? (
-        <form className="form grid" method="post" onSubmit={save}>
-          <h2>Editar cliente</h2>
-          <label>
-            Nombre
-            <input name="name" required maxLength={200} defaultValue={customer.name} />
-          </label>
-          <label>
-            Teléfono
-            <input name="phone" maxLength={30} defaultValue={customer.phone ?? ""} />
-          </label>
-          <label>
-            Correo
-            <input name="email" type="email" maxLength={255} defaultValue={customer.email ?? ""} />
-          </label>
-          <label>
-            Notas
-            <input name="notes" maxLength={5000} defaultValue={customer.notes ?? ""} />
-          </label>
-          <button type="submit" disabled={pending}>
-            {pending ? "Guardando…" : "Guardar cambios"}
-          </button>
-        </form>
+      {customer.notes ? (
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground">{customer.notes}</p>
+          </CardContent>
+        </Card>
       ) : null}
 
-      <section className="stack">
-        <h2>Historial comercial</h2>
-        {history.quotes.length === 0 && history.orders.length === 0 ? (
-          <p className="empty">Sin cotizaciones ni pedidos todavía.</p>
-        ) : (
-          <>
-            <h3>Cotizaciones</h3>
-            {history.quotes.length === 0 ? (
-              <p className="empty">Sin cotizaciones.</p>
-            ) : (
-              <ul className="list">
-                {history.quotes.map((quote) => (
-                  <li key={quote.id}>
-                    <a href={`/panel/quotes/${quote.id}`}>
-                      {quote.folio} — {quote.status} — ${quote.total}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <h3>Pedidos</h3>
-            {history.orders.length === 0 ? (
-              <p className="empty">Sin pedidos.</p>
-            ) : (
-              <ul className="list">
-                {history.orders.map((order) => (
-                  <li key={order.id}>
-                    <a href={`/panel/orders/${order.id}`}>
-                      {order.folio} — {order.status} — ${order.total}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </section>
+      {canManage ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Editar cliente</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="grid gap-4" method="post" onSubmit={save}>
+              <Field label="Nombre">
+                <Input name="name" required maxLength={200} defaultValue={customer.name} />
+              </Field>
+              <Field label="Teléfono">
+                <Input name="phone" maxLength={30} defaultValue={customer.phone ?? ""} />
+              </Field>
+              <Field label="Correo">
+                <Input name="email" type="email" maxLength={255} defaultValue={customer.email ?? ""} />
+              </Field>
+              <Field label="Notas">
+                <Input name="notes" maxLength={5000} defaultValue={customer.notes ?? ""} />
+              </Field>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Guardando…" : "Guardar cambios"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Historial comercial</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {history.quotes.length === 0 && history.orders.length === 0 ? (
+            <EmptyState message="Sin cotizaciones ni pedidos todavía." />
+          ) : (
+            <>
+              <HistoryGroup title="Cotizaciones" emptyLabel="Sin cotizaciones." entries={history.quotes} hrefPrefix="/panel/quotes" />
+              <HistoryGroup title="Pedidos" emptyLabel="Sin pedidos." entries={history.orders} hrefPrefix="/panel/orders" />
+            </>
+          )}
+        </CardContent>
+      </Card>
     </section>
+  );
+}
+
+function HistoryGroup({
+  title,
+  emptyLabel,
+  entries,
+  hrefPrefix,
+}: {
+  title: string;
+  emptyLabel: string;
+  entries: CustomerHistoryEntry[];
+  hrefPrefix: string;
+}) {
+  return (
+    <div className="grid gap-2">
+      <h3 className="text-sm font-medium">{title}</h3>
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{emptyLabel}</p>
+      ) : (
+        <ul className="grid gap-1 text-sm">
+          {entries.map((entry) => (
+            <li key={entry.id}>
+              <Link href={`${hrefPrefix}/${entry.id}`} className="hover:underline">
+                {entry.folio} — {entry.status} — ${entry.total}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -1,8 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { mutate } from "../lib/api";
+import { useState, type FormEvent } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { Field, SelectControl } from "@/components/field";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 
 type Lot = {
   id: string;
@@ -49,226 +58,252 @@ const movementLabel: Record<string, string> = {
 
 export function MaterialDetailAdmin({ material, canManage }: { material: MaterialDetail; canManage: boolean }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function submit(path: string, body: unknown, form?: HTMLFormElement) {
+  const stockDescription = [
+    `${material.stock.remainingGrams} g`,
+    `valor $${material.stock.inventoryValue}`,
+    `costo promedio ${material.stock.costPerGram ? `$${material.stock.costPerGram}/g` : "sin existencia"}`,
+    `siguiente FIFO ${material.stock.nextFifoCostPerGram ? `$${material.stock.nextFifoCostPerGram}/g` : "—"}`,
+  ].join(" · ");
+
+  async function setActive() {
     if (!canManage) return;
+    const result = await mutate(`/api/v1/materials/${material.id}/active`, "PATCH", {
+      isActive: !material.isActive,
+    });
+    if (!notifyResult(result, material.isActive ? "Material desactivado." : "Material activado.")) return;
+    router.refresh();
+  }
+
+  async function submitLot(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManage) return;
+    const formElement = event.currentTarget;
+    const data = new FormData(formElement);
     setPending(true);
-    setError(null);
-    const result = await mutate(path, "POST", body);
+    const result = await mutate(`/api/v1/materials/${material.id}/lots`, "POST", {
+      lotCode: data.get("lotCode") || null,
+      initialWeightG: data.get("initialWeightG"),
+      purchaseCost: data.get("purchaseCost"),
+      receivedAt: data.get("receivedAt") || null,
+    });
     setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    form?.reset();
+    if (!notifyResult(result, "Entrada de bobina registrada.")) return;
+    formElement.reset();
+    router.refresh();
+  }
+
+  async function submitConsumption(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManage) return;
+    const formElement = event.currentTarget;
+    const data = new FormData(formElement);
+    setPending(true);
+    const result = await mutate("/api/v1/inventory/consumptions", "POST", {
+      materialId: material.id,
+      quantityG: data.get("quantityG"),
+      notes: data.get("notes") || null,
+      referenceType: "manual",
+    });
+    setPending(false);
+    if (!notifyResult(result, "Consumo registrado.")) return;
+    formElement.reset();
+    router.refresh();
+  }
+
+  async function submitAdjustment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManage) return;
+    const formElement = event.currentTarget;
+    const data = new FormData(formElement);
+    setPending(true);
+    const result = await mutate("/api/v1/inventory/adjustments", "POST", {
+      lotId: data.get("lotId"),
+      direction: data.get("direction"),
+      quantityG: data.get("quantityG"),
+      notes: data.get("notes") || null,
+    });
+    setPending(false);
+    if (!notifyResult(result, "Ajuste registrado.")) return;
+    formElement.reset();
     router.refresh();
   }
 
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      <div className="banner">
-        <p>
-          <strong>{material.name}</strong> · {material.materialType}
-          {material.color ? ` · ${material.color}` : ""}
-        </p>
-        <p className="meta">
-          {material.stock.remainingGrams} g · valor ${material.stock.inventoryValue} · costo promedio{" "}
-          {material.stock.costPerGram ? `$${material.stock.costPerGram}/g` : "sin existencia"} · siguiente FIFO{" "}
-          {material.stock.nextFifoCostPerGram ? `$${material.stock.nextFifoCostPerGram}/g` : "—"}
-        </p>
-        {canManage ? (
-          <button
-            type="button"
-            className="secondary"
-            onClick={() =>
-              void mutate(`/api/v1/materials/${material.id}/active`, "PATCH", { isActive: !material.isActive }).then(
-                (result) => {
-                  if (!result.ok) setError(result.error);
-                  else router.refresh();
-                },
-              )
-            }
-          >
-            {material.isActive ? "Desactivar" : "Activar"}
-          </button>
-        ) : null}
-      </div>
+    <section className="grid gap-4">
+      <PageHeader
+        title={material.name}
+        description={`${material.materialType}${material.color ? ` · ${material.color}` : ""}`}
+        actions={
+          <>
+            <StatusBadge active={material.isActive} />
+            {canManage ? (
+              <Button type="button" variant="outline" onClick={() => void setActive()}>
+                {material.isActive ? "Desactivar" : "Activar"}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-      <h2>Bobinas</h2>
-      {material.lots.length === 0 ? <p className="empty">Sin bobinas.</p> : null}
-      {material.lots.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Inicial</th>
-                <th>Restante</th>
-                <th>Costo</th>
-                <th>$/g</th>
-                <th>Recibida</th>
-              </tr>
-            </thead>
-            <tbody>
-              {material.lots.map((lot) => (
-                <tr key={lot.id}>
-                  <td>{lot.lotCode ?? "—"}</td>
-                  <td>{lot.initialWeightG} g</td>
-                  <td>{lot.remainingWeightG} g</td>
-                  <td>${lot.purchaseCost}</td>
-                  <td>${lot.unitCostPerGram}</td>
-                  <td>{new Date(lot.receivedAt).toLocaleDateString("es-MX")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Card>
+        <CardContent className="pt-6">
+          <p className="text-sm text-muted-foreground">{stockDescription}</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Bobinas</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {material.lots.length === 0 ? (
+            <EmptyState message="Sin bobinas." />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Código</TableHead>
+                  <TableHead>Inicial</TableHead>
+                  <TableHead>Restante</TableHead>
+                  <TableHead>Costo</TableHead>
+                  <TableHead>$/g</TableHead>
+                  <TableHead>Recibida</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {material.lots.map((lot) => (
+                  <TableRow key={lot.id}>
+                    <TableCell>{lot.lotCode ?? "—"}</TableCell>
+                    <TableCell>{lot.initialWeightG} g</TableCell>
+                    <TableCell>{lot.remainingWeightG} g</TableCell>
+                    <TableCell>${lot.purchaseCost}</TableCell>
+                    <TableCell>${lot.unitCostPerGram}</TableCell>
+                    <TableCell>{new Date(lot.receivedAt).toLocaleDateString("es-MX")}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {canManage && material.isActive ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Entrada de bobina</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="grid gap-4" onSubmit={submitLot}>
+              <Field label="Código">
+                <Input name="lotCode" maxLength={100} />
+              </Field>
+              <Field label="Peso (g)">
+                <Input name="initialWeightG" type="number" min="0.0001" step="0.0001" required />
+              </Field>
+              <Field label="Costo de compra">
+                <Input name="purchaseCost" type="number" min="0" step="0.01" required />
+              </Field>
+              <Field label="Recibida">
+                <Input name="receivedAt" type="datetime-local" />
+              </Field>
+              <Button type="submit" disabled={pending}>
+                Registrar entrada
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       ) : null}
 
       {canManage && material.isActive ? (
-        <form
-          className="form grid"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const data = new FormData(form);
-            void submit(`/api/v1/materials/${material.id}/lots`, {
-              lotCode: data.get("lotCode") || null,
-              initialWeightG: data.get("initialWeightG"),
-              purchaseCost: data.get("purchaseCost"),
-              receivedAt: data.get("receivedAt") || null,
-            }, form);
-          }}
-        >
-          <h2>Entrada de bobina</h2>
-          <label>
-            Código
-            <input name="lotCode" maxLength={100} />
-          </label>
-          <label>
-            Peso (g)
-            <input name="initialWeightG" type="number" min="0.0001" step="0.0001" required />
-          </label>
-          <label>
-            Costo de compra
-            <input name="purchaseCost" type="number" min="0" step="0.01" required />
-          </label>
-          <label>
-            Recibida
-            <input name="receivedAt" type="datetime-local" />
-          </label>
-          <button type="submit" disabled={pending}>
-            Registrar entrada
-          </button>
-        </form>
-      ) : null}
-
-      {canManage && material.isActive ? (
-        <form
-          className="form grid"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const data = new FormData(form);
-            void submit("/api/v1/inventory/consumptions", {
-              materialId: material.id,
-              quantityG: data.get("quantityG"),
-              notes: data.get("notes") || null,
-              referenceType: "manual",
-            }, form);
-          }}
-        >
-          <h2>Consumo FIFO</h2>
-          <label>
-            Gramos
-            <input name="quantityG" type="number" min="0.0001" step="0.0001" required />
-          </label>
-          <label>
-            Notas
-            <input name="notes" maxLength={2000} />
-          </label>
-          <button type="submit" disabled={pending}>
-            Consumir
-          </button>
-        </form>
+        <Card>
+          <CardHeader>
+            <CardTitle>Consumo FIFO</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="grid gap-4" onSubmit={submitConsumption}>
+              <Field label="Gramos">
+                <Input name="quantityG" type="number" min="0.0001" step="0.0001" required />
+              </Field>
+              <Field label="Notas">
+                <Input name="notes" maxLength={2000} />
+              </Field>
+              <Button type="submit" disabled={pending}>
+                Consumir
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       ) : null}
 
       {canManage && material.lots.length > 0 ? (
-        <form
-          className="form grid"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const data = new FormData(form);
-            void submit("/api/v1/inventory/adjustments", {
-              lotId: data.get("lotId"),
-              direction: data.get("direction"),
-              quantityG: data.get("quantityG"),
-              notes: data.get("notes") || null,
-            }, form);
-          }}
-        >
-          <h2>Ajuste</h2>
-          <label>
-            Bobina
-            <select name="lotId" required defaultValue={material.lots[0]?.id}>
-              {material.lots.map((lot) => (
-                <option key={lot.id} value={lot.id}>
-                  {lot.lotCode ?? lot.id.slice(0, 8)} · {lot.remainingWeightG} g
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Dirección
-            <select name="direction" defaultValue="out">
-              <option value="out">Salida</option>
-              <option value="in">Entrada</option>
-            </select>
-          </label>
-          <label>
-            Gramos
-            <input name="quantityG" type="number" min="0.0001" step="0.0001" required />
-          </label>
-          <label>
-            Notas
-            <input name="notes" maxLength={2000} />
-          </label>
-          <button type="submit" disabled={pending}>
-            Ajustar
-          </button>
-        </form>
+        <Card>
+          <CardHeader>
+            <CardTitle>Ajuste</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="grid gap-4" onSubmit={submitAdjustment}>
+              <Field label="Bobina">
+                <SelectControl name="lotId" required defaultValue={material.lots[0]?.id}>
+                  {material.lots.map((lot) => (
+                    <option key={lot.id} value={lot.id}>
+                      {lot.lotCode ?? lot.id.slice(0, 8)} · {lot.remainingWeightG} g
+                    </option>
+                  ))}
+                </SelectControl>
+              </Field>
+              <Field label="Dirección">
+                <SelectControl name="direction" defaultValue="out">
+                  <option value="out">Salida</option>
+                  <option value="in">Entrada</option>
+                </SelectControl>
+              </Field>
+              <Field label="Gramos">
+                <Input name="quantityG" type="number" min="0.0001" step="0.0001" required />
+              </Field>
+              <Field label="Notas">
+                <Input name="notes" maxLength={2000} />
+              </Field>
+              <Button type="submit" disabled={pending}>
+                Ajustar
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       ) : null}
 
-      <h2>Movimientos</h2>
-      {material.movements.length === 0 ? <p className="empty">Sin movimientos.</p> : null}
-      {material.movements.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Tipo</th>
-                <th>Gramos</th>
-                <th>Notas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {material.movements.map((movement) => (
-                <tr key={movement.id}>
-                  <td>{new Date(movement.createdAt).toLocaleString("es-MX")}</td>
-                  <td>{movementLabel[movement.movementType] ?? movement.movementType}</td>
-                  <td>{movement.quantityG}</td>
-                  <td>{movement.notes ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+      <Card>
+        <CardHeader>
+          <CardTitle>Movimientos</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {material.movements.length === 0 ? (
+            <EmptyState message="Sin movimientos." />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Gramos</TableHead>
+                  <TableHead>Notas</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {material.movements.map((movement) => (
+                  <TableRow key={movement.id}>
+                    <TableCell>{new Date(movement.createdAt).toLocaleString("es-MX")}</TableCell>
+                    <TableCell>{movementLabel[movement.movementType] ?? movement.movementType}</TableCell>
+                    <TableCell>{movement.quantityG}</TableCell>
+                    <TableCell>{movement.notes ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }

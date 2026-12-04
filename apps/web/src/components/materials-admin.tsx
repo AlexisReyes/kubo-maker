@@ -2,8 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { Field } from "@/components/field";
+import { FormDialog } from "@/components/form-dialog";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 
 export type MaterialRow = {
   id: string;
@@ -23,8 +32,6 @@ export type MaterialRow = {
 export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRow[]; canManage: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) return materials;
@@ -35,14 +42,9 @@ export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRo
     );
   }, [materials, query]);
 
-  async function createMaterial(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canManage) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
+  async function createMaterial(form: FormData) {
+    if (!canManage) return false;
     const waste = String(form.get("wastePercentage") ?? "").trim();
-    setPending(true);
-    setError(null);
     const result = await mutate("/api/v1/materials", "POST", {
       name: form.get("name"),
       materialType: form.get("materialType"),
@@ -50,84 +52,88 @@ export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRo
       color: form.get("color") || null,
       wastePercentage: waste === "" ? null : waste,
     });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    formElement.reset();
+    if (!notifyResult(result, "Material creado.")) return false;
     router.refresh();
+    return true;
   }
 
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      <label>
-        Buscar
-        <input value={query} onChange={(event) => setQuery(event.target.value)} />
-      </label>
-      {canManage ? (
-        <form className="form grid" onSubmit={createMaterial}>
-          <h2>Nuevo material</h2>
-          <label>
-            Nombre
-            <input name="name" required maxLength={150} />
-          </label>
-          <label>
-            Tipo
-            <input name="materialType" required maxLength={50} placeholder="PLA" />
-          </label>
-          <label>
-            Marca
-            <input name="brand" maxLength={100} />
-          </label>
-          <label>
-            Color
-            <input name="color" maxLength={100} />
-          </label>
-          <label>
-            Desperdicio %
-            <input name="wastePercentage" type="number" min="0" max="999.9999" step="0.0001" />
-          </label>
-          <button type="submit" disabled={pending}>
-            {pending ? "Guardando…" : "Crear material"}
-          </button>
-        </form>
-      ) : null}
-      {visible.length === 0 ? <p className="empty">Sin materiales.</p> : null}
-      {visible.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Material</th>
-                <th>Existencia</th>
-                <th>Costo por gramo</th>
-                <th>Valor</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((material) => (
-                <tr key={material.id}>
-                  <td>
-                    <Link href={`/panel/materials/${material.id}`}>{material.name}</Link>
-                    <span className="meta">
-                      {material.materialType}
-                      {material.color ? ` · ${material.color}` : ""}
-                      {material.wastePercentage ? ` · desperdicio ${material.wastePercentage}%` : ""}
-                    </span>
-                  </td>
-                  <td>{material.stock.remainingGrams} g</td>
-                  <td>{material.stock.costPerGram ? `$${material.stock.costPerGram}` : "—"}</td>
-                  <td>${material.stock.inventoryValue}</td>
-                  <td>{material.isActive ? "Activo" : "Inactivo"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+    <section className="grid gap-4">
+      <PageHeader
+        title="Materiales"
+        actions={
+          canManage ? (
+            <FormDialog
+              triggerLabel="Nuevo material"
+              title="Nuevo material"
+              submitLabel="Crear material"
+              onSubmit={createMaterial}
+            >
+              <Field label="Nombre">
+                <Input name="name" required maxLength={150} />
+              </Field>
+              <Field label="Tipo">
+                <Input name="materialType" required maxLength={50} placeholder="PLA" />
+              </Field>
+              <Field label="Marca">
+                <Input name="brand" maxLength={100} />
+              </Field>
+              <Field label="Color">
+                <Input name="color" maxLength={100} />
+              </Field>
+              <Field label="Desperdicio %">
+                <Input name="wastePercentage" type="number" min="0" max="999.9999" step="0.0001" />
+              </Field>
+            </FormDialog>
+          ) : null
+        }
+      />
+
+      <Field label="Buscar">
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} />
+      </Field>
+
+      {visible.length === 0 ? (
+        <EmptyState message="Sin materiales." />
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Material</TableHead>
+                  <TableHead>Existencia</TableHead>
+                  <TableHead>Costo por gramo</TableHead>
+                  <TableHead>Valor</TableHead>
+                  <TableHead>Estado</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((material) => (
+                  <TableRow key={material.id}>
+                    <TableCell>
+                      <Link href={`/panel/materials/${material.id}`} className="font-medium hover:underline">
+                        {material.name}
+                      </Link>
+                      <span className="mt-0.5 block text-sm text-muted-foreground">
+                        {material.materialType}
+                        {material.color ? ` · ${material.color}` : ""}
+                        {material.wastePercentage ? ` · desperdicio ${material.wastePercentage}%` : ""}
+                      </span>
+                    </TableCell>
+                    <TableCell>{material.stock.remainingGrams} g</TableCell>
+                    <TableCell>{material.stock.costPerGram ? `$${material.stock.costPerGram}` : "—"}</TableCell>
+                    <TableCell>${material.stock.inventoryValue}</TableCell>
+                    <TableCell>
+                      <StatusBadge active={material.isActive} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </section>
   );
 }

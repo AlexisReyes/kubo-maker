@@ -1,21 +1,29 @@
 import Link from "next/link";
-import { BrandMark } from "../components/brand-mark";
+import { BrandMark } from "@/components/brand-mark";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function HomePage() {
   return (
-    <main className="landing">
-      <BrandMark size="auth" priority />
-      <p className="eyebrow">Kubo Maker</p>
-      <h1>Operación de impresión 3D</h1>
-      <p>Inicia sesión para administrar usuarios y revisar la auditoría de acceso.</p>
-      <div className="actions">
-        <Link className="button" href="/login">
-          Ingresar
-        </Link>
-        <Link className="button secondary" href="/panel">
-          Ir al panel
-        </Link>
-      </div>
+    <main className="grid min-h-screen place-items-center px-5 py-8">
+      <Card className="w-full max-w-md text-center">
+        <CardHeader className="items-center gap-3">
+          <BrandMark size="auth" priority />
+          <p className="text-sm font-bold tracking-wide text-primary uppercase">Kubo Maker</p>
+          <CardTitle>Operación de impresión 3D</CardTitle>
+          <CardDescription>
+            Inicia sesión para administrar usuarios y revisar la auditoría de acceso.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-center gap-3">
+          <Button asChild>
+            <Link href="/login">Ingresar</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/panel">Ir al panel</Link>
+          </Button>
+        </CardContent>
+      </Card>
     </main>
   );
 }

@@ -3,7 +3,11 @@
 import { PASSWORD_MIN_LENGTH } from "@kubo-maker/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { authClient } from "../lib/auth-client";
+import { Field } from "@/components/field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { authClient } from "@/lib/auth-client";
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
@@ -34,21 +38,24 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <form className="form" onSubmit={onSubmit}>
-      {error ? <p className="banner error">{error}</p> : null}
-      <label>
-        Nueva contraseña
-        <input
+    <form className="grid gap-4" onSubmit={onSubmit}>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Field label="Nueva contraseña">
+        <Input
           name="password"
           type="password"
           autoComplete="new-password"
           minLength={PASSWORD_MIN_LENGTH}
           required
         />
-      </label>
-      <button type="submit" disabled={pending || !token}>
+      </Field>
+      <Button type="submit" disabled={pending || !token}>
         {pending ? "Guardando…" : "Guardar contraseña"}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -1,4 +1,13 @@
-import { apiGet } from "../../../lib/session";
+import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
+import { Field, SelectControl } from "@/components/field";
+import { PageHeader } from "@/components/page-header";
+import { PermissionAlert } from "@/components/permission-alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { apiGet } from "@/lib/session";
 
 const PAGE_SIZE = 20;
 const MAX_PAGE = 10_000;
@@ -54,7 +63,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
   const audit = await apiGet<AuditPageData>(`/audit-logs?${query}`);
   if (!audit) {
-    return <p className="banner error">No tienes permiso para consultar la auditoría.</p>;
+    return <PermissionAlert message="No tienes permiso para consultar la auditoría." />;
   }
 
   const hasFilters = Boolean(rawAction || rawEntityType || rawDate);
@@ -63,11 +72,11 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const rangeEnd = (page - 1) * PAGE_SIZE + audit.events.length;
 
   return (
-    <section className="stack">
-      <h1>Auditoría</h1>
-      <p className="meta">
-        Los eventos más recientes aparecen primero. La fecha corresponde al día en el calendario del negocio.
-      </p>
+    <section className="grid gap-4">
+      <PageHeader
+        title="Auditoría"
+        description="Los eventos más recientes aparecen primero. La fecha corresponde al día en el calendario del negocio."
+      />
       <FilterForm
         filters={filters}
         rawDate={rawDate}
@@ -76,62 +85,66 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         hasFilters={hasFilters}
       />
       {actionInvalid || entityInvalid ? (
-        <p className="banner error">La acción y la entidad admiten hasta 100 caracteres.</p>
+        <PermissionAlert message="La acción y la entidad admiten hasta 100 caracteres." />
       ) : null}
-      {rawDate && !date ? <p className="banner error">La fecha no es válida.</p> : null}
+      {rawDate && !date ? <PermissionAlert message="La fecha no es válida." /> : null}
       {audit.events.length === 0 ? (
-        <p className="empty">
-          {audit.total === 0 && !hasFilters
-            ? "Todavía no hay eventos registrados."
-            : audit.total === 0
-              ? "No hay eventos que coincidan con los filtros."
-              : "No hay eventos en esta página."}
-        </p>
+        <EmptyState
+          message={
+            audit.total === 0 && !hasFilters
+              ? "Todavía no hay eventos registrados."
+              : audit.total === 0
+                ? "No hay eventos que coincidan con los filtros."
+                : "No hay eventos en esta página."
+          }
+        />
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Acción</th>
-                <th>Entidad</th>
-              </tr>
-            </thead>
-            <tbody>
-              {audit.events.map((event) => (
-                <tr key={event.id}>
-                  <td>{formatCreatedAt(event.createdAt, audit.timeZone)}</td>
-                  <td>{event.action}</td>
-                  <td>{event.entityType ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Acción</TableHead>
+                  <TableHead>Entidad</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {audit.events.map((event) => (
+                  <TableRow key={event.id}>
+                    <TableCell>{formatCreatedAt(event.createdAt, audit.timeZone)}</TableCell>
+                    <TableCell>{event.action}</TableCell>
+                    <TableCell>{event.entityType ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
       {audit.total > 0 ? (
-        <nav className="actions" aria-label="Paginación">
+        <nav className="flex flex-wrap items-center gap-3" aria-label="Paginación">
           {page > 1 ? (
-            <a className="button secondary" href={auditHref(page - 1, filters)}>
-              Anterior
-            </a>
+            <Button asChild variant="outline" size="sm">
+              <Link href={auditHref(page - 1, filters)}>Anterior</Link>
+            </Button>
           ) : (
-            <button type="button" className="secondary" disabled>
+            <Button type="button" variant="outline" size="sm" disabled>
               Anterior
-            </button>
+            </Button>
           )}
-          <span>
+          <span className="text-sm text-muted-foreground">
             {rangeStart}–{rangeEnd} de {audit.total}
             {pageCount > 1 || page > 1 ? ` · Página ${page} de ${pageCount}` : ""}
           </span>
           {page < pageCount ? (
-            <a className="button secondary" href={auditHref(page + 1, filters)}>
-              Siguiente
-            </a>
+            <Button asChild variant="outline" size="sm">
+              <Link href={auditHref(page + 1, filters)}>Siguiente</Link>
+            </Button>
           ) : (
-            <button type="button" className="secondary" disabled>
+            <Button type="button" variant="outline" size="sm" disabled>
               Siguiente
-            </button>
+            </Button>
           )}
         </nav>
       ) : null}
@@ -153,42 +166,43 @@ function FilterForm({
   hasFilters: boolean;
 }) {
   return (
-    <form className="form grid" method="get">
-      <label>
-        Acción
-        <select name="action" defaultValue={filters.action}>
-          <option value="">Todas</option>
-          {actions.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Entidad
-        <select name="entityType" defaultValue={filters.entityType}>
-          <option value="">Todas</option>
-          {entityTypes.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Fecha
-        <input name="date" type="date" defaultValue={rawDate} />
-      </label>
-      <div className="actions">
-        <button type="submit">Filtrar</button>
-        {hasFilters ? (
-          <a className="button secondary" href="/panel/audit">
-            Limpiar
-          </a>
-        ) : null}
-      </div>
-    </form>
+    <Card>
+      <CardContent className="pt-6">
+        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end" method="get">
+          <Field label="Acción">
+            <SelectControl name="action" defaultValue={filters.action}>
+              <option value="">Todas</option>
+              {actions.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </SelectControl>
+          </Field>
+          <Field label="Entidad">
+            <SelectControl name="entityType" defaultValue={filters.entityType}>
+              <option value="">Todas</option>
+              {entityTypes.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </SelectControl>
+          </Field>
+          <Field label="Fecha">
+            <Input name="date" type="date" defaultValue={rawDate} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit">Filtrar</Button>
+            {hasFilters ? (
+              <Button asChild variant="outline">
+                <Link href="/panel/audit">Limpiar</Link>
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

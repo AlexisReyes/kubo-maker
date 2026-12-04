@@ -2,8 +2,18 @@
 
 import { PASSWORD_MIN_LENGTH } from "@kubo-maker/shared";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { Field, SelectControl } from "@/components/field";
+import { FormDialog } from "@/components/form-dialog";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 
 export type ManagedUser = {
   id: string;
@@ -24,133 +34,119 @@ export type ManagedRole = {
 export function UsersAdmin({ users, roles }: { users: ManagedUser[]; roles: ManagedRole[] }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) return users;
     return users.filter((user) => `${user.name} ${user.email} ${user.role.name}`.toLowerCase().includes(term));
   }, [query, users]);
 
-  async function createUser(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setPending(true);
-    setError(null);
+  async function createUser(form: FormData) {
     const result = await mutate("/api/v1/users", "POST", {
       name: form.get("name"),
       email: form.get("email"),
       password: form.get("password"),
       roleId: form.get("roleId"),
     });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    formElement.reset();
+    if (!notifyResult(result, "Usuario creado.")) return false;
     router.refresh();
+    return true;
   }
 
   async function setActive(user: ManagedUser) {
-    setError(null);
     const result = await mutate(`/api/v1/users/${user.id}/active`, "PATCH", { active: !user.active });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, user.active ? "Usuario desactivado." : "Usuario activado.")) return;
     router.refresh();
   }
 
   async function changeRole(user: ManagedUser, roleId: string) {
     if (roleId === user.role.id) return;
-    setError(null);
     const result = await mutate(`/api/v1/users/${user.id}`, "PATCH", { roleId });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, "Rol actualizado.")) return;
     router.refresh();
   }
 
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      <form className="form grid" onSubmit={createUser}>
-        <h2>Nuevo usuario</h2>
-        <label>
-          Nombre
-          <input name="name" required maxLength={150} />
-        </label>
-        <label>
-          Correo
-          <input name="email" type="email" required />
-        </label>
-        <label>
-          Contraseña
-          <input name="password" type="password" required minLength={PASSWORD_MIN_LENGTH} />
-        </label>
-        <label>
-          Rol
-          <select name="roleId" required defaultValue={roles[0]?.id ?? ""}>
-            {roles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" disabled={pending}>
-          {pending ? "Guardando…" : "Crear usuario"}
-        </button>
-      </form>
+    <section className="grid gap-4">
+      <PageHeader
+        title="Usuarios"
+        actions={
+          <FormDialog triggerLabel="Nuevo usuario" title="Nuevo usuario" submitLabel="Crear usuario" onSubmit={createUser}>
+            <Field label="Nombre">
+              <Input name="name" required maxLength={150} />
+            </Field>
+            <Field label="Correo">
+              <Input name="email" type="email" required />
+            </Field>
+            <Field label="Contraseña">
+              <Input name="password" type="password" required minLength={PASSWORD_MIN_LENGTH} />
+            </Field>
+            <Field label="Rol">
+              <SelectControl name="roleId" required defaultValue={roles[0]?.id ?? ""}>
+                {roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </SelectControl>
+            </Field>
+          </FormDialog>
+        }
+      />
 
-      <label>
-        Buscar
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, correo o rol" />
-      </label>
+      <Field label="Buscar">
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, correo o rol" />
+      </Field>
 
       {visible.length === 0 ? (
-        <p className="empty">No hay usuarios que coincidan con la búsqueda.</p>
+        <EmptyState message="No hay usuarios que coincidan con la búsqueda." />
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Correo</th>
-                <th>Rol</th>
-                <th>Estado</th>
-                <th>Acceso</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((user) => (
-                <tr key={user.id}>
-                  <td>{user.name}</td>
-                  <td>{user.email}</td>
-                  <td>
-                    <select value={user.role.id} onChange={(event) => void changeRole(user, event.target.value)}>
-                      {roles.map((role) => (
-                        <option key={role.id} value={role.id}>
-                          {role.name}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>{user.active ? "Activo" : "Inactivo"}</td>
-                  <td>
-                    <button type="button" className="secondary" onClick={() => void setActive(user)}>
-                      {user.active ? "Desactivar" : "Activar"}
-                    </button>
-                    {user.lockedUntil ? <span className="meta">Bloqueado</span> : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Correo</TableHead>
+                  <TableHead>Rol</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead>Acceso</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((user) => (
+                  <TableRow key={user.id}>
+                    <TableCell className="font-medium">{user.name}</TableCell>
+                    <TableCell>{user.email}</TableCell>
+                    <TableCell>
+                      <SelectControl
+                        value={user.role.id}
+                        onChange={(event) => void changeRole(user, event.target.value)}
+                        aria-label={`Rol de ${user.name}`}
+                      >
+                        {roles.map((role) => (
+                          <option key={role.id} value={role.id}>
+                            {role.name}
+                          </option>
+                        ))}
+                      </SelectControl>
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge active={user.active} />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => void setActive(user)}>
+                          {user.active ? "Desactivar" : "Activar"}
+                        </Button>
+                        {user.lockedUntil ? <span className="text-sm text-muted-foreground">Bloqueado</span> : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </section>
   );

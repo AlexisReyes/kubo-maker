@@ -1,8 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { Field } from "@/components/field";
+import { FormDialog } from "@/components/form-dialog";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 
 export type ManagedCategory = {
   id: string;
@@ -20,8 +30,6 @@ export function CategoriesAdmin({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) return categories;
@@ -30,95 +38,88 @@ export function CategoriesAdmin({
     );
   }, [categories, query]);
 
-  async function createCategory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canManage) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setPending(true);
-    setError(null);
+  async function createCategory(form: FormData) {
+    if (!canManage) return false;
     const result = await mutate("/api/v1/categories", "POST", {
       name: form.get("name"),
       description: form.get("description") || null,
     });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    formElement.reset();
+    if (!notifyResult(result, "Categoría creada.")) return false;
     router.refresh();
+    return true;
   }
 
   async function setActive(category: ManagedCategory) {
     if (!canManage) return;
-    setError(null);
     const result = await mutate(`/api/v1/categories/${category.id}/active`, "PATCH", {
       isActive: !category.isActive,
     });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, category.isActive ? "Categoría desactivada." : "Categoría activada.")) return;
     router.refresh();
   }
 
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      {canManage ? (
-        <form className="form grid" method="post" onSubmit={createCategory}>
-          <h2>Nueva categoría</h2>
-          <label>
-            Nombre
-            <input name="name" required maxLength={100} />
-          </label>
-          <label>
-            Descripción
-            <input name="description" maxLength={5000} />
-          </label>
-          <button type="submit" disabled={pending}>
-            {pending ? "Guardando…" : "Crear categoría"}
-          </button>
-        </form>
-      ) : null}
+    <section className="grid gap-4">
+      <PageHeader
+        title="Categorías"
+        actions={
+          canManage ? (
+            <FormDialog
+              triggerLabel="Nueva categoría"
+              title="Nueva categoría"
+              submitLabel="Crear categoría"
+              onSubmit={createCategory}
+            >
+              <Field label="Nombre">
+                <Input name="name" required maxLength={100} />
+              </Field>
+              <Field label="Descripción">
+                <Input name="description" maxLength={5000} />
+              </Field>
+            </FormDialog>
+          ) : null
+        }
+      />
 
-      <label>
-        Buscar
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre" />
-      </label>
+      <Field label="Buscar">
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre" />
+      </Field>
 
       {visible.length === 0 ? (
-        <p className="empty">No hay categorías que coincidan con la búsqueda.</p>
+        <EmptyState message="No hay categorías que coincidan con la búsqueda." />
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Descripción</th>
-                <th>Estado</th>
-                {canManage ? <th>Acciones</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((category) => (
-                <tr key={category.id}>
-                  <td>{category.name}</td>
-                  <td>{category.description ?? "—"}</td>
-                  <td>{category.isActive ? "Activa" : "Inactiva"}</td>
-                  {canManage ? (
-                    <td>
-                      <button type="button" className="secondary" onClick={() => void setActive(category)}>
-                        {category.isActive ? "Desactivar" : "Activar"}
-                      </button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Descripción</TableHead>
+                  <TableHead>Estado</TableHead>
+                  {canManage ? <TableHead>Acciones</TableHead> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((category) => (
+                  <TableRow key={category.id}>
+                    <TableCell className="font-medium">{category.name}</TableCell>
+                    <TableCell>{category.description ?? "—"}</TableCell>
+                    <TableCell>
+                      <StatusBadge active={category.isActive} />
+                    </TableCell>
+                    {canManage ? (
+                      <TableCell>
+                        <Button type="button" variant="outline" size="sm" onClick={() => void setActive(category)}>
+                          {category.isActive ? "Desactivar" : "Activar"}
+                        </Button>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </section>
   );

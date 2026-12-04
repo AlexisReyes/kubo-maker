@@ -3,7 +3,11 @@
 import { PASSWORD_MIN_LENGTH } from "@kubo-maker/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { authClient } from "../lib/auth-client";
+import { Field } from "@/components/field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { authClient } from "@/lib/auth-client";
 
 export function LoginForm() {
   const router = useRouter();
@@ -29,25 +33,27 @@ export function LoginForm() {
   }
 
   return (
-    <form className="form" onSubmit={onSubmit}>
-      {error ? <p className="banner error">{error}</p> : null}
-      <label>
-        Correo
-        <input name="email" type="email" autoComplete="username" required />
-      </label>
-      <label>
-        Contraseña
-        <input
+    <form className="grid gap-4" onSubmit={onSubmit}>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Field label="Correo">
+        <Input name="email" type="email" autoComplete="username" required />
+      </Field>
+      <Field label="Contraseña">
+        <Input
           name="password"
           type="password"
           autoComplete="current-password"
           minLength={PASSWORD_MIN_LENGTH}
           required
         />
-      </label>
-      <button type="submit" disabled={pending}>
+      </Field>
+      <Button type="submit" disabled={pending}>
         {pending ? "Ingresando…" : "Ingresar"}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -2,8 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
-import { mutate } from "../lib/api";
+import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { Field } from "@/components/field";
+import { FormDialog } from "@/components/form-dialog";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { mutate } from "@/lib/api";
+import { notifyResult } from "@/lib/notify";
 
 export type ManagedCustomer = {
   id: string;
@@ -23,8 +33,6 @@ export function CustomersAdmin({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) return customers;
@@ -33,109 +41,103 @@ export function CustomersAdmin({
     );
   }, [customers, query]);
 
-  async function createCustomer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!canManage) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setPending(true);
-    setError(null);
+  async function createCustomer(form: FormData) {
+    if (!canManage) return false;
     const result = await mutate("/api/v1/customers", "POST", {
       name: form.get("name"),
       phone: form.get("phone") || null,
       email: form.get("email") || null,
       notes: form.get("notes") || null,
     });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    formElement.reset();
+    if (!notifyResult(result, "Cliente creado.")) return false;
     router.refresh();
+    return true;
   }
 
   async function setActive(customer: ManagedCustomer) {
     if (!canManage) return;
-    setError(null);
     const result = await mutate(`/api/v1/customers/${customer.id}/active`, "PATCH", {
       isActive: !customer.isActive,
     });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    if (!notifyResult(result, customer.isActive ? "Cliente desactivado." : "Cliente activado.")) return;
     router.refresh();
   }
 
   return (
-    <section className="stack">
-      {error ? <p className="banner error">{error}</p> : null}
-      {canManage ? (
-        <form className="form grid" method="post" onSubmit={createCustomer}>
-          <h2>Nuevo cliente</h2>
-          <label>
-            Nombre
-            <input name="name" required maxLength={200} />
-          </label>
-          <label>
-            Teléfono
-            <input name="phone" maxLength={30} />
-          </label>
-          <label>
-            Correo
-            <input name="email" type="email" maxLength={255} />
-          </label>
-          <label>
-            Notas
-            <input name="notes" maxLength={5000} />
-          </label>
-          <button type="submit" disabled={pending}>
-            {pending ? "Guardando…" : "Crear cliente"}
-          </button>
-        </form>
-      ) : null}
+    <section className="grid gap-4">
+      <PageHeader
+        title="Clientes"
+        actions={
+          canManage ? (
+            <FormDialog
+              triggerLabel="Nuevo cliente"
+              title="Nuevo cliente"
+              description="Captura los datos del cliente."
+              submitLabel="Crear cliente"
+              onSubmit={createCustomer}
+            >
+              <Field label="Nombre">
+                <Input name="name" required maxLength={200} />
+              </Field>
+              <Field label="Teléfono">
+                <Input name="phone" maxLength={30} />
+              </Field>
+              <Field label="Correo">
+                <Input name="email" type="email" maxLength={255} />
+              </Field>
+              <Field label="Notas">
+                <Input name="notes" maxLength={5000} />
+              </Field>
+            </FormDialog>
+          ) : null
+        }
+      />
 
-      <label>
-        Buscar
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, teléfono o correo" />
-      </label>
+      <Field label="Buscar">
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, teléfono o correo" />
+      </Field>
 
       {visible.length === 0 ? (
-        <p className="empty">No hay clientes que coincidan con la búsqueda.</p>
+        <EmptyState message="No hay clientes que coincidan con la búsqueda." />
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Teléfono</th>
-                <th>Correo</th>
-                <th>Estado</th>
-                {canManage ? <th>Acciones</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((customer) => (
-                <tr key={customer.id}>
-                  <td>
-                    <Link href={`/panel/customers/${customer.id}`}>{customer.name}</Link>
-                  </td>
-                  <td>{customer.phone ?? "—"}</td>
-                  <td>{customer.email ?? "—"}</td>
-                  <td>{customer.isActive ? "Activo" : "Inactivo"}</td>
-                  {canManage ? (
-                    <td>
-                      <button type="button" className="secondary" onClick={() => void setActive(customer)}>
-                        {customer.isActive ? "Desactivar" : "Activar"}
-                      </button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Teléfono</TableHead>
+                  <TableHead>Correo</TableHead>
+                  <TableHead>Estado</TableHead>
+                  {canManage ? <TableHead>Acciones</TableHead> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((customer) => (
+                  <TableRow key={customer.id}>
+                    <TableCell>
+                      <Link href={`/panel/customers/${customer.id}`} className="font-medium hover:underline">
+                        {customer.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{customer.phone ?? "—"}</TableCell>
+                    <TableCell>{customer.email ?? "—"}</TableCell>
+                    <TableCell>
+                      <StatusBadge active={customer.isActive} />
+                    </TableCell>
+                    {canManage ? (
+                      <TableCell>
+                        <Button type="button" variant="outline" size="sm" onClick={() => void setActive(customer)}>
+                          {customer.isActive ? "Desactivar" : "Activar"}
+                        </Button>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </section>
   );
