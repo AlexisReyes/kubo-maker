@@ -482,4 +482,123 @@ test("inventory FIFO, immutable history, and reproducible cost snapshots", async
   const overlapStock = await request(`/api/v1/materials/${overlap.payload.id}`, { cookies: production });
   assert.equal(overlapStock.payload.stock.remainingGrams, (purchasedGrams - consumedGrams).toFixed(4));
   assert.ok(consumedGrams <= purchasedGrams);
+
+  const editableProduct = await request("/api/v1/products", {
+    method: "POST",
+    body: {
+      categoryId: category.payload.id,
+      name: "Pieza impresora",
+      sku: "IMP-VALORES",
+      salePrice: 50,
+      productType: "STANDARD",
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(editableProduct.status, 201, JSON.stringify(editableProduct.payload));
+  const editablePrinter = await request("/api/v1/costs/printers", {
+    method: "POST",
+    body: {
+      name: "Taller editable",
+      model: "X1",
+      powerKw: 1,
+      acquisitionCost: 1000,
+      residualValue: 0,
+      usefulLifeHours: 1000,
+      maintenanceCostPerHour: 1,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(editablePrinter.status, 201, JSON.stringify(editablePrinter.payload));
+  const savedCalculation = await request("/api/v1/costs/calculations", {
+    method: "POST",
+    body: {
+      productId: editableProduct.payload.id,
+      printerId: editablePrinter.payload.id,
+      printHours: 6,
+      laborHours: 0,
+      materials: [],
+    },
+    ...(await authorized(sales)),
+  });
+  assert.equal(savedCalculation.status, 201, JSON.stringify(savedCalculation.payload));
+  assert.equal(savedCalculation.payload.calculation.electricityCost, "60.00");
+  assert.equal(savedCalculation.payload.calculation.maintenanceCost, "6.00");
+  assert.equal(savedCalculation.payload.calculation.depreciationCost, "6.00");
+  assert.equal(savedCalculation.payload.calculation.totalCost, "72.00");
+  assert.equal(savedCalculation.payload.calculation.suggestedPrice, "120.00");
+  assert.equal(savedCalculation.payload.calculation.settingsSnapshot.printer.powerKw, "1.0000");
+
+  const deniedEdit = await request(`/api/v1/costs/printers/${editablePrinter.payload.id}`, {
+    method: "PATCH",
+    body: { powerKw: 2 },
+    ...(await authorized(sales)),
+  });
+  assert.equal(deniedEdit.status, 403);
+
+  const editedPrinter = await request(`/api/v1/costs/printers/${editablePrinter.payload.id}`, {
+    method: "PATCH",
+    body: {
+      powerKw: 2,
+      acquisitionCost: 2000,
+      residualValue: 0,
+      usefulLifeHours: 1000,
+      maintenanceCostPerHour: 2,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(editedPrinter.status, 200, JSON.stringify(editedPrinter.payload));
+  assert.equal(editedPrinter.payload.printer.powerKw, "2.0000");
+  assert.equal(editedPrinter.payload.printer.maintenanceCostPerHour, "2.0000");
+  assert.equal(editedPrinter.payload.printer.depreciationPerHour, "2.0000");
+  assert.equal(editedPrinter.payload.suggestedPrices[0].targetId, editableProduct.payload.id);
+  assert.equal(editedPrinter.payload.suggestedPrices[0].suggestedPrice, "240.00");
+
+  const history = await request(`/api/v1/costs/calculations?productId=${editableProduct.payload.id}&limit=10`, {
+    cookies: sales,
+  });
+  const frozen = history.payload.calculations.find((item) => item.id === savedCalculation.payload.calculation.id);
+  assert.equal(frozen.electricityCost, "60.00");
+  assert.equal(frozen.maintenanceCost, "6.00");
+  assert.equal(frozen.depreciationCost, "6.00");
+  assert.equal(frozen.totalCost, "72.00");
+  assert.equal(frozen.suggestedPrice, "120.00");
+  assert.equal(frozen.settingsSnapshot.printer.powerKw, "1.0000");
+  assert.equal(frozen.settingsSnapshot.printer.maintenanceCostPerHour, "1.0000");
+  assert.equal(frozen.settingsSnapshot.printer.depreciationPerHour, "1.0000");
+  const recalculated = history.payload.calculations.find((item) => item.id !== savedCalculation.payload.calculation.id);
+  assert.equal(recalculated.electricityCost, "120.00");
+  assert.equal(recalculated.maintenanceCost, "12.00");
+  assert.equal(recalculated.depreciationCost, "12.00");
+  assert.equal(recalculated.totalCost, "144.00");
+  assert.equal(recalculated.suggestedPrice, "240.00");
+  assert.equal(recalculated.settingsSnapshot.printer.powerKw, "2.0000");
+
+  const nextCalculation = await request("/api/v1/costs/calculations", {
+    method: "POST",
+    body: {
+      productId: editableProduct.payload.id,
+      printerId: editablePrinter.payload.id,
+      printHours: 6,
+      laborHours: 0,
+      materials: [],
+      saveProfile: false,
+    },
+    ...(await authorized(sales)),
+  });
+  assert.equal(nextCalculation.status, 201, JSON.stringify(nextCalculation.payload));
+  assert.equal(nextCalculation.payload.calculation.electricityCost, "120.00");
+  assert.equal(nextCalculation.payload.calculation.maintenanceCost, "12.00");
+  assert.equal(nextCalculation.payload.calculation.depreciationCost, "12.00");
+  assert.equal(nextCalculation.payload.calculation.suggestedPrice, "240.00");
+  const stillFrozen = await request(`/api/v1/costs/calculations?productId=${editableProduct.payload.id}&limit=10`, {
+    cookies: sales,
+  });
+  const originalCalculation = stillFrozen.payload.calculations.find(
+    (item) => item.id === savedCalculation.payload.calculation.id,
+  );
+  assert.equal(originalCalculation.totalCost, "72.00");
+  assert.equal(originalCalculation.suggestedPrice, "120.00");
+  const pricedAgain = await request(`/api/v1/products/${editableProduct.payload.id}`, { cookies: admin.cookies });
+  assert.equal(pricedAgain.payload.salePrice, "50.00");
+  assert.equal(pricedAgain.payload.suggestedPrice, "240.00");
 });

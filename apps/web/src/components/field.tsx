@@ -7,11 +7,13 @@ const controlClassName =
 
 export function Field({
   label,
+  hint,
   htmlFor,
   children,
   className,
 }: {
   label: string;
+  hint?: string;
   htmlFor?: string;
   children: ReactNode;
   className?: string;
@@ -20,6 +22,7 @@ export function Field({
     <div className={cn("grid gap-2", className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
+      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

@@ -299,8 +299,23 @@ model Printer {
   profiles                CostProfile[]
   calculations            CostCalculation[]
   productionJobs          ProductionJob[]
+  maintenanceSchedules    PrinterMaintenanceSchedule[]
 
   @@map("printers")
+}
+
+model PrinterMaintenanceSchedule {
+  id               String    @id @default(uuid()) @db.Uuid
+  printerId        String    @map("printer_id") @db.Uuid
+  kind             String    @db.VarChar(40)
+  lastCompletedAt  DateTime? @map("last_completed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  printer          Printer   @relation(fields: [printerId], references: [id], onDelete: Cascade)
+
+  @@unique([printerId, kind])
+  @@index([printerId])
+  @@map("printer_maintenance_schedules")
 }
 
 model CostSettings {

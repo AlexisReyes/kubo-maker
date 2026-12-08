@@ -618,18 +618,20 @@ La orden de fabricación usa OPEN y CLOSED. Folios `OF-` vía `document_sequence
 
 Resultados: APPROVED y REJECTED.
 
-### Tabla: printer_maintenance
+### Tabla: printer_maintenance_schedules
+
+Agenda operativa de mantenimiento preventivo por impresora. Las instrucciones y la periodicidad viven en código compartido; esta tabla guarda el último cierre de cada tarea.
 
 | Campo | Tipo | Restricciones |
 |---|---|---|
 | id | UUID | PK |
 | printer_id | UUID | FK printers |
-| maintenance_type | VARCHAR(30) | NOT NULL |
-| description | TEXT | NOT NULL |
-| cost | NUMERIC(14,2) | NOT NULL |
-| downtime_hours | NUMERIC(10,2) | NULL |
-| responsible_user_id | UUID | FK users |
-| performed_at | TIMESTAMPTZ | NOT NULL |
+| kind | VARCHAR(40) | NOT NULL. Único junto con `printer_id` |
+| last_completed_at | TIMESTAMPTZ | NULL hasta el primer cierre |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+
+`kind`: `Y_RAIL`, `Z_LEADSCREW`, `NOZZLE`, `EXTRUDER_GEAR`, `FANS`, `BELT` o `BUILD_PLATE`. El consumo de rollos se calcula con `material_consumptions` de trabajos asignados a la impresora posteriores al ancla (`last_completed_at` o, si falta, `printers.created_at`). 1 rollo = 1000 g.
 
 ---
 

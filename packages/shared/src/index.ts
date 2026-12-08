@@ -199,3 +199,41 @@ export type {
   PlannedDeliveryIssue,
   StockPosition,
 } from "./finished-goods";
+
+export {
+  CALENDAR_SOON_DAYS_LONGER,
+  CALENDAR_SOON_DAYS_WEEKLY,
+  FIBER_ROLL_THRESHOLD,
+  GRAMS_PER_ROLL,
+  MAINTENANCE_BELT,
+  MAINTENANCE_BUILD_PLATE,
+  MAINTENANCE_DEFINITIONS,
+  MAINTENANCE_EXTRUDER_GEAR,
+  MAINTENANCE_FANS,
+  MAINTENANCE_KINDS,
+  MAINTENANCE_NOZZLE,
+  MAINTENANCE_STATUS_OVERDUE,
+  MAINTENANCE_STATUS_SCHEDULED,
+  MAINTENANCE_STATUS_SOON,
+  MAINTENANCE_STATUSES,
+  MAINTENANCE_Y_RAIL,
+  MAINTENANCE_Z_LEADSCREW,
+  NORMAL_ROLL_THRESHOLD,
+  ROLL_SOON_THRESHOLD,
+  countMaintenanceReminders,
+  evaluateMaintenanceSchedule,
+  isFiberMaterialType,
+  maintenanceDefinition,
+  sortMaintenanceSchedules,
+  summarizeRollUsage,
+} from "./printer-maintenance";
+
+export type {
+  ConsumptionSample,
+  MaintenanceDefinition,
+  MaintenanceKind,
+  MaintenanceScheduleInput,
+  MaintenanceScheduleView,
+  MaintenanceStatus,
+  RollUsage,
+} from "./printer-maintenance";

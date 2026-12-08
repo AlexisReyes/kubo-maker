@@ -47,6 +47,7 @@ export const PANEL_NAV: NavGroup[] = [
     items: [
       { id: "materials", label: "Materiales", href: "/panel/materials", permission: "inventory.read" },
       { id: "printers", label: "Impresoras", href: "/panel/printers", permission: "costs.read" },
+      { id: "maintenance", label: "Mantenimiento", href: "/panel/maintenance", permission: "production.read" },
       { id: "costs", label: "Costos", href: "/panel/costs", permission: "costs.read", match: "exact" },
       {
         id: "calculate",

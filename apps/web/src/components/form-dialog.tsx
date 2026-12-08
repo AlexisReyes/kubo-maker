@@ -16,21 +16,29 @@ import {
 } from "@/components/ui/dialog";
 
 type FormDialogProps = {
-  triggerLabel: string;
+  triggerLabel?: string;
+  trigger?: ReactNode;
   title: string;
   description?: string;
   submitLabel?: string;
   pendingLabel?: string;
+  triggerVariant?: "default" | "outline";
+  triggerSize?: "default" | "sm";
+  showTriggerIcon?: boolean;
   children: ReactNode;
   onSubmit: (form: FormData) => Promise<boolean>;
 };
 
 export function FormDialog({
   triggerLabel,
+  trigger,
   title,
   description,
   submitLabel = "Guardar",
   pendingLabel = "Guardando…",
+  triggerVariant = "default",
+  triggerSize = "default",
+  showTriggerIcon = true,
   children,
   onSubmit,
 }: FormDialogProps) {
@@ -62,10 +70,12 @@ export function FormDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button type="button">
-          <PlusIcon />
-          {triggerLabel}
-        </Button>
+        {trigger ?? (
+          <Button type="button" variant={triggerVariant} size={triggerSize}>
+            {showTriggerIcon ? <PlusIcon /> : null}
+            {triggerLabel}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" showCloseButton={!pending}>
         <DialogHeader>

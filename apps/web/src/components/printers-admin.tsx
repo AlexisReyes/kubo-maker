@@ -26,25 +26,86 @@ export type PrinterRow = {
   isActive: boolean;
 };
 
+function printerPayload(form: FormData) {
+  const optional = (name: string) => {
+    const value = String(form.get(name) ?? "").trim();
+    return value === "" ? null : value;
+  };
+  return {
+    name: form.get("name"),
+    model: optional("model"),
+    powerKw: form.get("powerKw"),
+    acquisitionCost: optional("acquisitionCost"),
+    residualValue: optional("residualValue"),
+    usefulLifeHours: optional("usefulLifeHours"),
+    maintenanceCostPerHour: optional("maintenanceCostPerHour"),
+  };
+}
+
+function PrinterFields({ printer }: { printer?: PrinterRow }) {
+  return (
+    <>
+      <Field label="Nombre">
+        <Input name="name" required maxLength={100} defaultValue={printer?.name ?? ""} />
+      </Field>
+      <Field label="Modelo">
+        <Input name="model" maxLength={100} defaultValue={printer?.model ?? ""} />
+      </Field>
+      <Field
+        label="Potencia (kW)"
+        hint="Consumo eléctrico de la impresora. El costo es este valor por las horas de impresión y la tarifa de energía."
+      >
+        <Input name="powerKw" type="number" min="0.0001" step="0.0001" required defaultValue={printer?.powerKw ?? ""} />
+      </Field>
+      <Field
+        label="Costo de adquisición"
+        hint="Precio pagado por la impresora, el que quieres recuperar con la depreciación."
+      >
+        <Input name="acquisitionCost" type="number" min="0" step="0.01" defaultValue={printer?.acquisitionCost ?? ""} />
+      </Field>
+      <Field
+        label="Valor residual"
+        hint="Lo que esperas recuperar al terminar la vida útil. Usa 0 si no la vas a revender."
+      >
+        <Input name="residualValue" type="number" min="0" step="0.01" defaultValue={printer?.residualValue ?? ""} />
+      </Field>
+      <Field
+        label="Vida útil (horas)"
+        hint="Horas de impresión previstas antes de reemplazarla. No se captura en años."
+      >
+        <Input name="usefulLifeHours" type="number" min="0.01" step="0.01" defaultValue={printer?.usefulLifeHours ?? ""} />
+      </Field>
+      <Field
+        label="Mantenimiento por hora"
+        hint="Refacciones y servicio por cada hora de impresión. No incluye luz, filamento ni mano de obra."
+      >
+        <Input
+          name="maintenanceCostPerHour"
+          type="number"
+          min="0"
+          step="0.0001"
+          defaultValue={printer?.maintenanceCostPerHour ?? ""}
+        />
+      </Field>
+    </>
+  );
+}
+
 export function PrintersAdmin({ printers, canManage }: { printers: PrinterRow[]; canManage: boolean }) {
   const router = useRouter();
 
   async function createPrinter(form: FormData) {
     if (!canManage) return false;
-    const optional = (name: string) => {
-      const value = String(form.get(name) ?? "").trim();
-      return value === "" ? null : value;
-    };
-    const result = await mutate("/api/v1/costs/printers", "POST", {
-      name: form.get("name"),
-      model: optional("model"),
-      powerKw: form.get("powerKw"),
-      acquisitionCost: optional("acquisitionCost"),
-      residualValue: optional("residualValue"),
-      usefulLifeHours: optional("usefulLifeHours"),
-      maintenanceCostPerHour: optional("maintenanceCostPerHour"),
-    });
+    const result = await mutate("/api/v1/costs/printers", "POST", printerPayload(form));
     if (!notifyResult(result, "Impresora creada.")) return false;
+    router.refresh();
+    return true;
+  }
+
+  async function updatePrinter(printerId: string, form: FormData) {
+    if (!canManage) return false;
+    const result = await mutate(`/api/v1/costs/printers/${printerId}`, "PATCH", printerPayload(form));
+    if (!notifyResult(result, "Impresora actualizada.")) return false;
     router.refresh();
     return true;
   }
@@ -69,27 +130,7 @@ export function PrintersAdmin({ printers, canManage }: { printers: PrinterRow[];
               submitLabel="Crear impresora"
               onSubmit={createPrinter}
             >
-              <Field label="Nombre">
-                <Input name="name" required maxLength={100} />
-              </Field>
-              <Field label="Modelo">
-                <Input name="model" maxLength={100} />
-              </Field>
-              <Field label="Potencia (kW)">
-                <Input name="powerKw" type="number" min="0.0001" step="0.0001" required />
-              </Field>
-              <Field label="Costo de adquisición">
-                <Input name="acquisitionCost" type="number" min="0" step="0.01" />
-              </Field>
-              <Field label="Valor residual">
-                <Input name="residualValue" type="number" min="0" step="0.01" />
-              </Field>
-              <Field label="Vida útil (horas)">
-                <Input name="usefulLifeHours" type="number" min="0.01" step="0.01" />
-              </Field>
-              <Field label="Mantenimiento por hora">
-                <Input name="maintenanceCostPerHour" type="number" min="0" step="0.0001" />
-              </Field>
+              <PrinterFields />
             </FormDialog>
           ) : null
         }
@@ -114,7 +155,33 @@ export function PrintersAdmin({ printers, canManage }: { printers: PrinterRow[];
                 {printers.map((printer) => (
                   <TableRow key={printer.id}>
                     <TableCell>
-                      <span className="font-medium">{printer.name}</span>
+                      {canManage ? (
+                        <FormDialog
+                          key={[
+                            printer.id,
+                            printer.name,
+                            printer.model ?? "",
+                            printer.powerKw,
+                            printer.acquisitionCost ?? "",
+                            printer.residualValue ?? "",
+                            printer.usefulLifeHours ?? "",
+                            printer.maintenanceCostPerHour ?? "",
+                          ].join("|")}
+                          trigger={
+                            <button type="button" className="text-left font-medium hover:underline">
+                              {printer.name}
+                            </button>
+                          }
+                          title="Editar impresora"
+                          description="Los cálculos ya guardados conservan su importe. Los cálculos nuevos usan estos valores."
+                          submitLabel="Guardar cambios"
+                          onSubmit={(form) => updatePrinter(printer.id, form)}
+                        >
+                          <PrinterFields printer={printer} />
+                        </FormDialog>
+                      ) : (
+                        <span className="font-medium">{printer.name}</span>
+                      )}
                       <span className="mt-0.5 block text-sm text-muted-foreground">
                         {printer.model ?? "Sin modelo"}
                       </span>

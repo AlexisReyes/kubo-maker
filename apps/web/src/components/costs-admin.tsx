@@ -111,7 +111,10 @@ export function CostsAdmin({
                     defaultValue={current?.electricityPriceKwh}
                   />
                 </Field>
-                <Field label="Mano de obra ($/h)">
+                <Field
+                  label="Mano de obra ($/h)"
+                  hint="Costo de una hora de trabajo manual. Se multiplica por las horas manuales del cálculo."
+                >
                   <Input
                     name="laborRateHour"
                     type="number"
@@ -121,7 +124,10 @@ export function CostsAdmin({
                     defaultValue={current?.laborRateHour}
                   />
                 </Field>
-                <Field label="Desperdicio global %">
+                <Field
+                  label="Desperdicio global %"
+                  hint="Porcentaje de material que se pierde. 10 equivale a 10%. El porcentaje del material lo reemplaza cuando existe."
+                >
                   <Input
                     name="globalWastePercentage"
                     type="number"
@@ -131,7 +137,10 @@ export function CostsAdmin({
                     defaultValue={current?.globalWastePercentage ?? "0"}
                   />
                 </Field>
-                <Field label="Margen objetivo %">
+                <Field
+                  label="Margen objetivo %"
+                  hint="Porcentaje del precio de venta. Se usa cuando no hay un margen de variante, producto o categoría."
+                >
                   <Input
                     name="defaultMargin"
                     type="number"

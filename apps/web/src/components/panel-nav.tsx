@@ -15,6 +15,7 @@ import {
   ScrollTextIcon,
   ShoppingCartIcon,
   UsersIcon,
+  WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -37,6 +38,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   orders: ShoppingCartIcon,
   materials: PackageIcon,
   printers: PrinterIcon,
+  maintenance: WrenchIcon,
   costs: ReceiptIcon,
   calculate: CalculatorIcon,
   production: FactoryIcon,
