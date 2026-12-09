@@ -545,6 +545,22 @@ Métodos: CASH, BANK_TRANSFER y CARD.
 
 Los pagos serán registros independientes e inmutables. El saldo del pedido se calculará a partir del total y los pagos aplicables, sin depender de un saldo capturado manualmente. La cobertura derivada es `UNPAID`, `PARTIAL` o `PAID`.
 
+### Tabla: operating_expenses
+
+Egreso operativo que no es compra de bobina: empaques, etiquetas, pintura, pegamento, herramientas, membresías u otros.
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | UUID | PK |
+| category | VARCHAR(30) | NOT NULL. `PACKAGING`, `LABELS`, `PAINT`, `GLUE`, `TOOLS`, `MEMBERSHIP`, `OTHER` |
+| description | VARCHAR(200) | NOT NULL |
+| amount | NUMERIC(14,2) | NOT NULL, > 0 |
+| spent_at | TIMESTAMPTZ | NOT NULL |
+| user_id | UUID | FK users |
+| created_at | TIMESTAMPTZ | NOT NULL |
+
+El importe suma a los gastos del día de negocio de `spent_at`. No cambia el saldo de un pedido.
+
 ---
 
 ## 9. Producción

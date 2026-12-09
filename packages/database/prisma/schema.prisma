@@ -63,6 +63,7 @@ model User {
   qualityChecks          QualityCheck[]
   finishedInventoryMovements FinishedInventoryMovement[]
   deliveries                 Delivery[]
+  operatingExpenses          OperatingExpense[]
 
   @@index([roleId])
   @@map("users")
@@ -711,4 +712,19 @@ model FinishedInventoryMovement {
   @@index([orderItemId])
   @@index([createdAt])
   @@map("finished_inventory_movements")
+}
+
+model OperatingExpense {
+  id          String   @id @default(uuid()) @db.Uuid
+  category    String   @db.VarChar(30)
+  description String   @db.VarChar(200)
+  amount      Decimal  @db.Decimal(14, 2)
+  spentAt     DateTime @map("spent_at") @db.Timestamptz(6)
+  userId      String   @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([spentAt])
+  @@index([userId])
+  @@map("operating_expenses")
 }
