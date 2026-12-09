@@ -9,5 +9,6 @@ import { FinishedInventoryService } from "./finished-inventory.service";
   imports: [AuthModule],
   controllers: [FinishedInventoryController, DeliveriesController],
   providers: [FinishedInventoryService, DeliveriesService],
+  exports: [FinishedInventoryService],
 })
 export class FulfillmentModule {}

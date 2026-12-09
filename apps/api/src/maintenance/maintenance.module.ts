@@ -7,5 +7,6 @@ import { MaintenanceService } from "./maintenance.service";
   imports: [AuthModule],
   controllers: [MaintenanceController],
   providers: [MaintenanceService],
+  exports: [MaintenanceService],
 })
 export class MaintenanceModule {}

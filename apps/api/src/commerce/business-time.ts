@@ -44,9 +44,25 @@ export function businessDayBounds(date: string, timeZone = businessTimeZone()): 
   };
 }
 
+export function recentBusinessDates(count: number, at: Date = new Date()): string[] {
+  if (!Number.isInteger(count) || count < 1) {
+    throw apiError("conflict", "business_timezone_invalid", "Business date window is invalid.");
+  }
+  const today = businessCalendarDate(at);
+  const dates: string[] = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    dates.push(shiftCalendarDate(today, -offset));
+  }
+  return dates;
+}
+
 function nextCalendarDate(date: string): string {
+  return shiftCalendarDate(date, 1);
+}
+
+function shiftCalendarDate(date: string, days: number): string {
   const [year, month, day] = date.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
 function zonedMidnightUtc(date: string, timeZone: string): Date {

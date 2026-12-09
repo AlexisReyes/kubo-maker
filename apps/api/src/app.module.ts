@@ -5,6 +5,8 @@ import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { CostsModule } from "./costs/costs.module";
 import { CustomersModule } from "./customers/customers.module";
+import { DashboardModule } from "./dashboard/dashboard.module";
+import { ExpensesModule } from "./expenses/expenses.module";
 import { FulfillmentModule } from "./fulfillment/fulfillment.module";
 import { InventoryModule } from "./inventory/inventory.module";
 import { MaintenanceModule } from "./maintenance/maintenance.module";
@@ -32,6 +34,8 @@ import { UsersModule } from "./users/users.module";
     QuotesModule,
     OrdersModule,
     PaymentsModule,
+    ExpensesModule,
+    DashboardModule,
     ProductionModule,
     MaintenanceModule,
     FulfillmentModule,
