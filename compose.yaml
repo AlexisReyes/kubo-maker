@@ -17,5 +17,29 @@ services:
       timeout: 5s
       retries: 10
 
+  # Web and API in one container. `docker compose up` does not start this service.
+  app:
+    profiles: [production]
+    image: kubo-maker:prod
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env.production
+        required: true
+    environment:
+      NODE_ENV: production
+      API_URL: http://127.0.0.1:4000
+      API_LISTEN_HOST: 127.0.0.1
+      PORT: "3000"
+      KUBO_STORAGE_DIR: /var/lib/kubo-maker/production/storage
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - kubo_maker_production_storage:/var/lib/kubo-maker/production/storage
+
 volumes:
   kubo_maker_postgres_data:
+  kubo_maker_production_storage:

@@ -34,13 +34,39 @@ app.example.com {
 }
 ```
 
-Next reescribe `/api/v1/*` hacia `API_URL` (por defecto `http://127.0.0.1:4000`). El API escucha solo en loopback en producción. Compose no añade el proxy ni imágenes nuevas; `pull_policy: never` se mantiene.
+Next reescribe `/api/v1/*` hacia `API_URL` (por defecto `http://127.0.0.1:4000`). El API escucha solo en loopback en producción. El perfil `production` de Compose arranca esa imagen. `docker compose up -d db` sigue siendo solo PostgreSQL, con `pull_policy: never`. Compose no añade el proxy.
+
+## Imagen de producción
+
+Web y API comparten un contenedor. El guard de producción exige `API_LISTEN_HOST=127.0.0.1`, así que el API no es alcanzable desde otro contenedor. Next es el único proceso publicado. TLS lo sigue terminando el proxy inverso del host, por ejemplo Caddy hacia `127.0.0.1:3000`.
+
+Next guarda las rewrites en el build. La imagen fija `API_URL=http://127.0.0.1:4000` al construirla. Dentro del contenedor el API usa el puerto 4000; Next usa `PORT` (3000 si no se define). No publiques el 4000.
+
+`DATABASE_URL` tiene que apuntar a un Postgres alcanzable desde la red del contenedor. Ahí `127.0.0.1` es el propio contenedor, no el host. Al arrancar web y API, la clave local `kubo_maker_local_only` sigue rechazada. `migrate` y `npm run db:seed` no ejecutan ese guard: usan el `DATABASE_URL` que reciban.
+
+Copia `.env.production.example` a `.env.production` (está en `.gitignore`) y completa los secretos. Compose publica Next solo en `127.0.0.1:3000` y fija `PORT`, `API_URL`, `API_LISTEN_HOST` y `KUBO_STORAGE_DIR` para que coincidan con el volumen. Esas claves del servicio pisan las del archivo. El volumen es `kubo_maker_production_storage`, montado en `/var/lib/kubo-maker/production/storage`.
+
+`DATABASE_URL` sale del archivo de entorno. No debe usar la clave local ni `127.0.0.1` del contenedor. El servicio `app` no depende de `db`: el Postgres de desarrollo no es la base de producción.
+
+```bash
+docker compose --profile production build app
+docker compose --profile production run --rm app migrate
+docker compose --profile production up -d app
+```
+
+La ruta de storage se canonicaliza antes de crear el directorio; si resuelve a `/` o dentro de `/tmp`, el arranque se detiene. El directorio queda escribible por `node` (uid 1000). El proceso de la aplicación corre con ese usuario. El healthcheck y `docker compose exec` siguen como root, porque el entrypoint necesita crear el directorio antes de soltar privilegios. El healthcheck pide `/api/v1/health` a Next, así que falla si cualquiera de los dos procesos no responde.
+
+El primer administrador usa `KUBO_ADMIN_EMAIL` y `KUBO_ADMIN_PASSWORD` en `.env.production`. La contraseña tiene que tener al menos 10 caracteres. No la pongas en la línea de comandos: quedaría visible en la lista de procesos.
+
+```bash
+docker compose --profile production run --rm app npm run db:seed
+```
 
 ## Orden de publicación
 
 1. Respaldo de base y archivos (`npm run backup`).
 2. Aplicar migraciones pendientes en el ambiente destino.
-3. Arrancar API y web con la plantilla de ambiente correspondiente.
+3. Arrancar con `docker compose --profile production up -d app` o, fuera de Docker, ambos procesos con la plantilla de ambiente correspondiente.
 4. Verificar login, un flujo comercial y un flujo de taller.
 5. Confirmar que el proxy sirve HTTPS y que las cookies llegan con `Secure`.
 

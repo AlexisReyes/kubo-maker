@@ -1,0 +1,13 @@
+.git
+.cursor
+**/.npmrc
+node_modules
+**/node_modules
+**/.next
+**/dist
+coverage
+backups
+**/.env
+**/.env.*
+**/*.tsbuildinfo
+**/*.log

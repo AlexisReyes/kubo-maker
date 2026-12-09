@@ -9,7 +9,7 @@
 
 ## Local development
 
-- Follow `README.md` → **Local development** for environment setup. Compose starts only PostgreSQL, bound to `127.0.0.1:5433`; `pull_policy: never` means the `postgres:16-alpine` image must already be available locally.
+- Follow `README.md` → **Local development** for environment setup. Compose starts only PostgreSQL, bound to `127.0.0.1:5433`; `pull_policy: never` means the `postgres:16-alpine` image must already be present locally. The `production` profile in `compose.yaml` runs the app image; do not start it for local development.
 - Start the database with `docker compose up -d db`. `npm run dev:api` builds once and starts the compiled API (not watch mode); `npm run dev:web` starts Next.js development mode.
 
 ## Verification
