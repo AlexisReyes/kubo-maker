@@ -237,3 +237,25 @@ export type {
   MaintenanceStatus,
   RollUsage,
 } from "./printer-maintenance";
+
+export {
+  DASHBOARD_LIST_LIMIT,
+  DASHBOARD_SERIES_DAYS,
+  ExpenseCategoryError,
+  LOW_FINISHED_FREE_QUANTITY,
+  LOW_MATERIAL_REMAINING_GRAMS,
+  OPERATING_EXPENSE_CATEGORIES,
+  OPERATING_EXPENSE_GLUE,
+  OPERATING_EXPENSE_LABELS,
+  OPERATING_EXPENSE_MEMBERSHIP,
+  OPERATING_EXPENSE_OTHER,
+  OPERATING_EXPENSE_PACKAGING,
+  OPERATING_EXPENSE_PAINT,
+  OPERATING_EXPENSE_TOOLS,
+  buildDashboardSeries,
+  isBelowFinishedThreshold,
+  isBelowMaterialThreshold,
+  parseOperatingExpenseCategory,
+} from "./expenses";
+
+export type { DashboardMoneyPoint, OperatingExpenseCategory } from "./expenses";

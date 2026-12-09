@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  DASHBOARD_LIST_LIMIT,
+  DASHBOARD_SERIES_DAYS,
+  ExpenseCategoryError,
+  LOW_FINISHED_FREE_QUANTITY,
+  LOW_MATERIAL_REMAINING_GRAMS,
+  OPERATING_EXPENSE_CATEGORIES,
+  buildDashboardSeries,
+  isBelowFinishedThreshold,
+  isBelowMaterialThreshold,
+  parseOperatingExpenseCategory,
+} from "../dist/index.js";
+
+test("operating expense categories are the seven shop costs", () => {
+  assert.deepEqual(OPERATING_EXPENSE_CATEGORIES, [
+    "PACKAGING",
+    "LABELS",
+    "PAINT",
+    "GLUE",
+    "TOOLS",
+    "MEMBERSHIP",
+    "OTHER",
+  ]);
+  assert.equal(parseOperatingExpenseCategory("GLUE"), "GLUE");
+  assert.throws(() => parseOperatingExpenseCategory("RENT"), ExpenseCategoryError);
+  assert.throws(() => parseOperatingExpenseCategory("glue"), ExpenseCategoryError);
+});
+
+test("low stock thresholds are fixed at under 500 g and under 2 free units", () => {
+  assert.equal(LOW_MATERIAL_REMAINING_GRAMS, "500");
+  assert.equal(LOW_FINISHED_FREE_QUANTITY, "2");
+  assert.equal(DASHBOARD_SERIES_DAYS, 30);
+  assert.equal(DASHBOARD_LIST_LIMIT, 10);
+  assert.equal(isBelowMaterialThreshold("499.9999"), true);
+  assert.equal(isBelowMaterialThreshold("0.0000"), true);
+  assert.equal(isBelowMaterialThreshold("500"), false);
+  assert.equal(isBelowMaterialThreshold("500.0000"), false);
+  assert.equal(isBelowFinishedThreshold("1.9999"), true);
+  assert.equal(isBelowFinishedThreshold("1.0000"), true);
+  assert.equal(isBelowFinishedThreshold("2"), false);
+  assert.equal(isBelowFinishedThreshold("2.0000"), false);
+});
+
+test("a business day sums coil purchases and operating expenses, then subtracts them from sales", () => {
+  const dates = ["2026-12-07", "2026-12-08"];
+  const result = buildDashboardSeries(dates, {
+    sales: [
+      { date: "2026-12-08", amount: "200.00" },
+      { date: "2026-11-01", amount: "50.00" },
+    ],
+    expenses: [
+      { date: "2026-12-08", amount: "80.00" },
+      { date: "2026-12-08", amount: "20.00" },
+      { date: "2026-11-01", amount: "40.00" },
+    ],
+  });
+  assert.deepEqual(result.series, [
+    { date: "2026-12-07", sales: "0.00", expenses: "0.00", profit: "0.00" },
+    { date: "2026-12-08", sales: "200.00", expenses: "100.00", profit: "100.00" },
+  ]);
+  assert.deepEqual(result.metrics, { sales: "200.00", expenses: "100.00", profit: "100.00" });
+});
