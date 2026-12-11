@@ -95,6 +95,22 @@ export function roundToStep(value: bigint, stepPesos: bigint): bigint {
   return divideHalfUp(value, step) * step;
 }
 
+/** Round money up to the next multiple of `stepPesos` pesos (never down). Exact multiples stay. */
+export function ceilToStep(value: bigint, stepPesos: bigint): bigint {
+  if (stepPesos <= 0n) {
+    throw new CostingError("invalid_rounding", "Rounding step is invalid.");
+  }
+  const step = stepPesos * FACTOR;
+  if (value === 0n) return 0n;
+  const negative = value < 0n;
+  const absolute = negative ? -value : value;
+  const quotient = absolute / step;
+  const remainder = absolute % step;
+  const ceiled = remainder === 0n ? quotient : quotient + 1n;
+  const result = ceiled * step;
+  return negative ? -result : result;
+}
+
 function roundToPlaces(value: bigint, places: number): bigint {
   return divideHalfUp(value, 10n ** BigInt(SCALE - places));
 }

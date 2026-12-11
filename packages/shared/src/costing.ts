@@ -7,9 +7,9 @@ import {
   formatDecimal,
   multiplyAll,
   parseDecimal,
+  ceilToStep,
   roundMoney,
   roundQuantity,
-  roundToStep,
 } from "./decimal";
 
 export { CostingError };
@@ -275,7 +275,7 @@ export function calculateManufacturingCost(input: ManufacturingCostInput): Manuf
     totalCost: formatDecimal(total, 2),
     marginPercentage: formatDecimal(margin, 4),
     unroundedSuggestedPrice: formatDecimal(unrounded, 4),
-    suggestedPrice: formatDecimal(roundToStep(unrounded, step), 2),
+    suggestedPrice: formatDecimal(ceilToStep(unrounded, step), 2),
   };
 }
 

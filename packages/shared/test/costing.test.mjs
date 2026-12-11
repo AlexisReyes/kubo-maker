@@ -144,7 +144,7 @@ test("suggested price uses total / (1 - margin) and the selected rounding", () =
   assert.equal(integer.suggestedPrice, "957.00");
   assert.equal(
     calculateManufacturingCost({ ...base, roundingMode: ROUNDING_MULTIPLE_OF_5 }).suggestedPrice,
-    "955.00",
+    "960.00",
   );
   assert.equal(
     calculateManufacturingCost({ ...base, roundingMode: ROUNDING_MULTIPLE_OF_10 }).suggestedPrice,
@@ -159,7 +159,31 @@ test("suggested price uses total / (1 - margin) and the selected rounding", () =
   );
   assert.equal(
     calculateManufacturingCost({ ...half, roundingMode: ROUNDING_MULTIPLE_OF_10 }).suggestedPrice,
-    "10.00",
+    "20.00",
+  );
+
+  const fortyTwo = { ...base, materialCost: "42.00", marginPercentage: "0" };
+  assert.equal(
+    calculateManufacturingCost({ ...fortyTwo, roundingMode: ROUNDING_MULTIPLE_OF_5 }).suggestedPrice,
+    "45.00",
+  );
+  assert.equal(
+    calculateManufacturingCost({
+      ...base,
+      materialCost: "45.00",
+      marginPercentage: "0",
+      roundingMode: ROUNDING_MULTIPLE_OF_5,
+    }).suggestedPrice,
+    "45.00",
+  );
+  assert.equal(
+    calculateManufacturingCost({
+      ...base,
+      materialCost: "42.01",
+      marginPercentage: "0",
+      roundingMode: ROUNDING_INTEGER,
+    }).suggestedPrice,
+    "43.00",
   );
 });
 
