@@ -7,6 +7,13 @@ import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
+import {
+  SortableTableHead,
+  compareNullableNumber,
+  compareText,
+  toggleSort,
+  type SortDirection,
+} from "@/components/sortable-table-head";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -29,18 +36,40 @@ export type MaterialRow = {
   };
 };
 
+type MaterialSortKey = "name" | "remainingGrams" | "costPerGram" | "inventoryValue";
+
 export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRow[]; canManage: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [sortKey, setSortKey] = useState<MaterialSortKey>("name");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) return materials;
-    return materials.filter((material) =>
-      `${material.name} ${material.materialType} ${material.brand ?? ""} ${material.color ?? ""}`
-        .toLowerCase()
-        .includes(term),
-    );
-  }, [materials, query]);
+    const filtered = term
+      ? materials.filter((material) =>
+          `${material.name} ${material.materialType} ${material.brand ?? ""} ${material.color ?? ""}`
+            .toLowerCase()
+            .includes(term),
+        )
+      : materials;
+    return [...filtered].sort((left, right) => {
+      if (sortKey === "name") return compareText(left.name, right.name, sortDirection);
+      if (sortKey === "remainingGrams") {
+        return compareNullableNumber(left.stock.remainingGrams, right.stock.remainingGrams, sortDirection);
+      }
+      if (sortKey === "costPerGram") {
+        return compareNullableNumber(left.stock.costPerGram, right.stock.costPerGram, sortDirection);
+      }
+      return compareNullableNumber(left.stock.inventoryValue, right.stock.inventoryValue, sortDirection);
+    });
+  }, [materials, query, sortDirection, sortKey]);
+
+  function sortBy(key: MaterialSortKey) {
+    const next = toggleSort(sortKey, sortDirection, key);
+    setSortKey(next.key);
+    setSortDirection(next.direction);
+  }
 
   async function createMaterial(form: FormData) {
     if (!canManage) return false;
@@ -101,10 +130,30 @@ export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRo
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Material</TableHead>
-                  <TableHead>Existencia</TableHead>
-                  <TableHead>Costo por gramo</TableHead>
-                  <TableHead>Valor</TableHead>
+                  <SortableTableHead
+                    label="Material"
+                    active={sortKey === "name"}
+                    direction={sortDirection}
+                    onSort={() => sortBy("name")}
+                  />
+                  <SortableTableHead
+                    label="Existencia"
+                    active={sortKey === "remainingGrams"}
+                    direction={sortDirection}
+                    onSort={() => sortBy("remainingGrams")}
+                  />
+                  <SortableTableHead
+                    label="Costo por gramo"
+                    active={sortKey === "costPerGram"}
+                    direction={sortDirection}
+                    onSort={() => sortBy("costPerGram")}
+                  />
+                  <SortableTableHead
+                    label="Valor"
+                    active={sortKey === "inventoryValue"}
+                    direction={sortDirection}
+                    onSort={() => sortBy("inventoryValue")}
+                  />
                   <TableHead>Estado</TableHead>
                 </TableRow>
               </TableHeader>

@@ -23,6 +23,7 @@ export default async function CalculatePage() {
       materials={(materials?.materials ?? []).map((material) => ({ id: material.id, name: material.name }))}
       printers={(printers?.printers ?? []).map((printer) => ({ id: printer.id, name: printer.name }))}
       canSaveProfile
+      canUpdatePrice={session.permissions.includes("catalog.manage")}
     />
   );
 }

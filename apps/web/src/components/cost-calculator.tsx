@@ -6,6 +6,14 @@ import { Field, SelectControl } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { mutate } from "@/lib/api";
 import { notifyResult } from "@/lib/notify";
@@ -26,42 +34,53 @@ type Calculation = {
   settingsSnapshot: { marginSource?: string; unroundedSuggestedPrice?: string };
 };
 
+const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
+
 export function CostCalculator({
   products,
   variants,
   materials,
   printers,
   canSaveProfile,
+  canUpdatePrice,
 }: {
   products: Option[];
   variants: VariantOption[];
   materials: Option[];
   printers: Option[];
   canSaveProfile: boolean;
+  canUpdatePrice: boolean;
 }) {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ calculation: Calculation; salePrice: string | null } | null>(null);
   const [productId, setProductId] = useState("");
+  const [variantId, setVariantId] = useState("");
+  const [priceDialogOpen, setPriceDialogOpen] = useState(false);
+  const [editablePrice, setEditablePrice] = useState("");
+  const [pricePending, setPricePending] = useState(false);
   const rowKey = useRef(1);
   const [materialRows, setMaterialRows] = useState([{ key: "material-0", materialId: materials[0]?.id ?? "", weightG: "" }]);
   const [additions, setAdditions] = useState([{ key: "addition-0", description: "", amount: "" }]);
+  const defaultPrinterId = printers.length === 1 ? printers[0].id : "";
   const visibleVariants = variants.filter((variant) => variant.productId === productId);
+  const canApplyPrice = canUpdatePrice && Boolean(productId || variantId);
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const variantId = String(form.get("variantId") ?? "");
+    const selectedVariantId = String(form.get("variantId") ?? "");
     const printerId = String(form.get("printerId") ?? "");
+    setVariantId(selectedVariantId);
     setPending(true);
     const response = await mutate<{ calculation: Calculation; salePrice: string | null }>("/api/v1/costs/calculations", "POST", {
       productId: productId || null,
-      variantId: variantId || null,
+      variantId: selectedVariantId || null,
       printerId: printerId || null,
       printHours: form.get("printHours"),
       laborHours: form.get("laborHours"),
       materials: materialRows.filter((row) => row.materialId && row.weightG),
       additionalItems: additions.filter((item) => item.description && item.amount),
-      saveProfile: canSaveProfile && (productId !== "" || variantId !== ""),
+      saveProfile: canSaveProfile && (productId !== "" || selectedVariantId !== ""),
     });
     setPending(false);
     if (!notifyResult(response, "Precio calculado.")) return;
@@ -70,6 +89,30 @@ export function CostCalculator({
       return;
     }
     setResult(response.payload);
+  }
+
+  function openPriceDialog() {
+    if (!result) return;
+    setEditablePrice(result.calculation.suggestedPrice);
+    setPriceDialogOpen(true);
+  }
+
+  async function confirmPriceUpdate() {
+    if (!result || !canApplyPrice) return;
+    const nextPrice = editablePrice.trim();
+    if (!MONEY_PATTERN.test(nextPrice)) {
+      toast.error("El precio debe ser un número mayor o igual a 0 con hasta 2 decimales.");
+      return;
+    }
+    setPricePending(true);
+    const endpoint = variantId
+      ? `/api/v1/products/${productId}/variants/${variantId}`
+      : `/api/v1/products/${productId}`;
+    const response = await mutate(endpoint, "PATCH", { salePrice: nextPrice });
+    setPricePending(false);
+    if (!notifyResult(response, "Precio de venta actualizado.")) return;
+    setResult({ ...result, salePrice: nextPrice });
+    setPriceDialogOpen(false);
   }
 
   return (
@@ -86,7 +129,14 @@ export function CostCalculator({
         <CardContent>
           <form className="grid gap-4" onSubmit={calculate}>
             <Field label="Producto">
-              <SelectControl name="productId" value={productId} onChange={(event) => setProductId(event.target.value)}>
+              <SelectControl
+                name="productId"
+                value={productId}
+                onChange={(event) => {
+                  setProductId(event.target.value);
+                  setVariantId("");
+                }}
+              >
                 <option value="">Sin catálogo</option>
                 {products.map((product) => (
                   <option key={product.id} value={product.id}>
@@ -96,7 +146,11 @@ export function CostCalculator({
               </SelectControl>
             </Field>
             <Field label="Variante">
-              <SelectControl name="variantId" defaultValue="">
+              <SelectControl
+                name="variantId"
+                value={variantId}
+                onChange={(event) => setVariantId(event.target.value)}
+              >
                 <option value="">Producto completo</option>
                 {visibleVariants.map((variant) => (
                   <option key={variant.id} value={variant.id}>
@@ -106,7 +160,7 @@ export function CostCalculator({
               </SelectControl>
             </Field>
             <Field label="Impresora">
-              <SelectControl name="printerId" defaultValue="">
+              <SelectControl name="printerId" defaultValue={defaultPrinterId}>
                 <option value="">Sin impresora</option>
                 {printers.map((printer) => (
                   <option key={printer.id} value={printer.id}>
@@ -156,6 +210,13 @@ export function CostCalculator({
                     }}
                   />
                 </Field>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setMaterialRows(materialRows.filter((item) => item.key !== row.key))}
+                >
+                  Eliminar material
+                </Button>
               </div>
             ))}
             <Button
@@ -199,6 +260,13 @@ export function CostCalculator({
                     }}
                   />
                 </Field>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAdditions(additions.filter((entry) => entry.key !== item.key))}
+                >
+                  Eliminar costo
+                </Button>
               </div>
             ))}
             <Button
@@ -224,7 +292,7 @@ export function CostCalculator({
           <CardHeader>
             <CardTitle>Precio sugerido ${result.calculation.suggestedPrice}</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-2 text-sm text-muted-foreground">
+          <CardContent className="grid gap-4 text-sm text-muted-foreground">
             <p>
               Material ${result.calculation.materialCost} · energía ${result.calculation.electricityCost} ·
               mantenimiento ${result.calculation.maintenanceCost} · depreciación ${result.calculation.depreciationCost}{" "}
@@ -236,9 +304,44 @@ export function CostCalculator({
               {result.calculation.settingsSnapshot.unroundedSuggestedPrice}
               {result.salePrice ? ` · precio de venta vigente $${result.salePrice}` : ""}
             </p>
+            {canApplyPrice ? (
+              <div>
+                <Button type="button" onClick={openPriceDialog}>
+                  Actualizar precio de venta
+                </Button>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}
+
+      <Dialog open={priceDialogOpen} onOpenChange={setPriceDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Actualizar precio de venta</DialogTitle>
+            <DialogDescription>
+              El nuevo precio aplica a partir de hoy. No modifica cotizaciones ni pedidos ya creados.
+            </DialogDescription>
+          </DialogHeader>
+          <Field label="Nuevo precio de venta">
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={editablePrice}
+              onChange={(event) => setEditablePrice(event.target.value)}
+            />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPriceDialogOpen(false)} disabled={pricePending}>
+              Cancelar
+            </Button>
+            <Button type="button" onClick={() => void confirmPriceUpdate()} disabled={pricePending}>
+              {pricePending ? "Actualizando…" : "Confirmar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
