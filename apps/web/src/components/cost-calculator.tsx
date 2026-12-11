@@ -52,7 +52,12 @@ export function CostCalculator({
   canUpdatePrice: boolean;
 }) {
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<{ calculation: Calculation; salePrice: string | null } | null>(null);
+  const [result, setResult] = useState<{
+    calculation: Calculation;
+    salePrice: string | null;
+    productId: string;
+    variantId: string;
+  } | null>(null);
   const [productId, setProductId] = useState("");
   const [variantId, setVariantId] = useState("");
   const [priceDialogOpen, setPriceDialogOpen] = useState(false);
@@ -63,7 +68,7 @@ export function CostCalculator({
   const [additions, setAdditions] = useState([{ key: "addition-0", description: "", amount: "" }]);
   const defaultPrinterId = printers.length === 1 ? printers[0].id : "";
   const visibleVariants = variants.filter((variant) => variant.productId === productId);
-  const canApplyPrice = canUpdatePrice && Boolean(productId || variantId);
+  const canApplyPrice = canUpdatePrice && Boolean(result?.productId || result?.variantId);
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,7 +93,11 @@ export function CostCalculator({
       toast.error("La respuesta no incluyó el cálculo.");
       return;
     }
-    setResult(response.payload);
+    setResult({
+      ...response.payload,
+      productId,
+      variantId: selectedVariantId,
+    });
   }
 
   function openPriceDialog() {
@@ -98,16 +107,16 @@ export function CostCalculator({
   }
 
   async function confirmPriceUpdate() {
-    if (!result || !canApplyPrice) return;
+    if (!result || !canApplyPrice || !result.productId) return;
     const nextPrice = editablePrice.trim();
     if (!MONEY_PATTERN.test(nextPrice)) {
       toast.error("El precio debe ser un número mayor o igual a 0 con hasta 2 decimales.");
       return;
     }
     setPricePending(true);
-    const endpoint = variantId
-      ? `/api/v1/products/${productId}/variants/${variantId}`
-      : `/api/v1/products/${productId}`;
+    const endpoint = result.variantId
+      ? `/api/v1/products/${result.productId}/variants/${result.variantId}`
+      : `/api/v1/products/${result.productId}`;
     const response = await mutate(endpoint, "PATCH", { salePrice: nextPrice });
     setPricePending(false);
     if (!notifyResult(response, "Precio de venta actualizado.")) return;
@@ -119,7 +128,7 @@ export function CostCalculator({
     <section className="grid gap-4">
       <PageHeader
         title="Calcular precio"
-        description="El cálculo usa el FIFO y la tarifa vigente. Guardar el precio sugerido no cambia el precio de venta."
+        description="El cálculo usa el FIFO y la tarifa vigente. El precio sugerido se guarda en el perfil; el precio de venta solo cambia si confirmas Actualizar precio de venta."
       />
 
       <Card>
@@ -135,6 +144,8 @@ export function CostCalculator({
                 onChange={(event) => {
                   setProductId(event.target.value);
                   setVariantId("");
+                  setResult(null);
+                  setPriceDialogOpen(false);
                 }}
               >
                 <option value="">Sin catálogo</option>
@@ -149,7 +160,11 @@ export function CostCalculator({
               <SelectControl
                 name="variantId"
                 value={variantId}
-                onChange={(event) => setVariantId(event.target.value)}
+                onChange={(event) => {
+                  setVariantId(event.target.value);
+                  setResult(null);
+                  setPriceDialogOpen(false);
+                }}
               >
                 <option value="">Producto completo</option>
                 {visibleVariants.map((variant) => (

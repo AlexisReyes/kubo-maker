@@ -21,7 +21,7 @@ export function SortableTableHead({
 }) {
   const Icon = !active ? ArrowUpDownIcon : direction === "asc" ? ArrowUpIcon : ArrowDownIcon;
   return (
-    <TableHead className={className}>
+    <TableHead className={className} aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : "none"}>
       <button
         type="button"
         className={cn(
@@ -29,6 +29,7 @@ export function SortableTableHead({
           active ? "text-foreground" : "text-muted-foreground",
         )}
         onClick={onSort}
+        aria-label={`Ordenar por ${label}${active ? `, ${direction === "asc" ? "ascendente" : "descendente"}` : ""}`}
       >
         {label}
         <Icon className="size-3.5" aria-hidden />
