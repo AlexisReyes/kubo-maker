@@ -62,3 +62,24 @@ test("a business day sums coil purchases and operating expenses, then subtracts 
   ]);
   assert.deepEqual(result.metrics, { sales: "200.00", expenses: "100.00", profit: "100.00" });
 });
+
+test("dashboard series carries daily sales and expenses forward", () => {
+  const dates = ["2026-12-07", "2026-12-08", "2026-12-09"];
+  const result = buildDashboardSeries(dates, {
+    sales: [
+      { date: "2026-12-07", amount: "50.00" },
+      { date: "2026-12-08", amount: "200.00" },
+      { date: "2026-11-01", amount: "9.00" },
+    ],
+    expenses: [
+      { date: "2026-12-08", amount: "100.00" },
+      { date: "2026-11-01", amount: "40.00" },
+    ],
+  });
+  assert.deepEqual(result.series, [
+    { date: "2026-12-07", sales: "50.00", expenses: "0.00", profit: "50.00" },
+    { date: "2026-12-08", sales: "250.00", expenses: "100.00", profit: "150.00" },
+    { date: "2026-12-09", sales: "250.00", expenses: "100.00", profit: "150.00" },
+  ]);
+  assert.deepEqual(result.metrics, { sales: "250.00", expenses: "100.00", profit: "150.00" });
+});

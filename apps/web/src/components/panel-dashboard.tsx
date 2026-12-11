@@ -268,7 +268,7 @@ function SalesChart({ series }: { series: NonNullable<DashboardPayload["series"]
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Últimos 30 días</CardTitle>
+        <CardTitle>Últimos 30 días (acumulado)</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="h-72 w-full">

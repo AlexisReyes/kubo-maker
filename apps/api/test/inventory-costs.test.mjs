@@ -550,8 +550,42 @@ test("inventory FIFO, immutable history, and reproducible cost snapshots", async
   assert.equal(editedPrinter.payload.printer.powerKw, "2.0000");
   assert.equal(editedPrinter.payload.printer.maintenanceCostPerHour, "2.0000");
   assert.equal(editedPrinter.payload.printer.depreciationPerHour, "2.0000");
+  assert.equal(editedPrinter.payload.printer.countAcquisitionAsExpense, false);
+  assert.equal(editedPrinter.payload.printer.purchasedAt, null);
   assert.equal(editedPrinter.payload.suggestedPrices[0].targetId, editableProduct.payload.id);
   assert.equal(editedPrinter.payload.suggestedPrices[0].suggestedPrice, "240.00");
+
+  const expenseWithoutDate = await request(`/api/v1/costs/printers/${editablePrinter.payload.id}`, {
+    method: "PATCH",
+    body: {
+      countAcquisitionAsExpense: true,
+      acquisitionCost: 2000,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(expenseWithoutDate.status, 400, JSON.stringify(expenseWithoutDate.payload));
+
+  const expenseWithDate = await request(`/api/v1/costs/printers/${editablePrinter.payload.id}`, {
+    method: "PATCH",
+    body: {
+      countAcquisitionAsExpense: true,
+      acquisitionCost: 2000,
+      purchasedAt: "2026-12-01",
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(expenseWithDate.status, 200, JSON.stringify(expenseWithDate.payload));
+  assert.equal(expenseWithDate.payload.printer.countAcquisitionAsExpense, true);
+  assert.equal(expenseWithDate.payload.printer.purchasedAt, "2026-12-01");
+
+  const clearExpense = await request(`/api/v1/costs/printers/${editablePrinter.payload.id}`, {
+    method: "PATCH",
+    body: { countAcquisitionAsExpense: false },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(clearExpense.status, 200, JSON.stringify(clearExpense.payload));
+  assert.equal(clearExpense.payload.printer.countAcquisitionAsExpense, false);
+  assert.equal(clearExpense.payload.printer.purchasedAt, null);
 
   const history = await request(`/api/v1/costs/calculations?productId=${editableProduct.payload.id}&limit=10`, {
     cookies: sales,

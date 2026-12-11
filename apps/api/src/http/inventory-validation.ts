@@ -1,4 +1,5 @@
 import { MARGIN_SCOPES, ROUNDING_MODES, type MarginScope, type RoundingMode } from "@kubo-maker/shared";
+import { businessDayBounds } from "../commerce/business-time";
 import { apiError } from "./api-error";
 import { parseOptionalString, parseRequiredString } from "./catalog-validation";
 import { parsePercentage, parseScaledDecimal } from "./quantity";
@@ -108,22 +109,40 @@ export function parseConsumption(body: unknown): ConsumptionInput {
   };
 }
 
-export function parseCreatePrinter(body: unknown) {
+export type PrinterInput = {
+  name: string;
+  model: string | null;
+  powerKw: string;
+  acquisitionCost: string | null;
+  residualValue: string | null;
+  usefulLifeHours: string | null;
+  maintenanceCostPerHour: string | null;
+  countAcquisitionAsExpense: boolean;
+  purchasedAt: string | null;
+};
+
+export function parseCreatePrinter(body: unknown): PrinterInput {
   if (!isRecord(body)) throw apiError("bad_request", "validation", "Printer data is invalid.");
+  const countAcquisitionAsExpense = parseBooleanFlag(body.countAcquisitionAsExpense, false);
+  const acquisitionCost = parseOptionalMoney(body.acquisitionCost, "Acquisition cost");
+  const purchasedAt = countAcquisitionAsExpense ? parseRequiredPurchaseDate(body.purchasedAt) : null;
+  assertAcquisitionExpense({ countAcquisitionAsExpense, acquisitionCost, purchasedAt });
   return {
     name: parseRequiredString(body.name, "Printer name", 100),
     model: parseOptionalString(body.model, "Model", 100) ?? null,
     powerKw: parseScaledDecimal(body.powerKw, "Power", 4, { integerDigits: 6 }),
-    acquisitionCost: parseOptionalMoney(body.acquisitionCost, "Acquisition cost"),
+    acquisitionCost,
     residualValue: parseOptionalMoney(body.residualValue, "Residual value"),
     usefulLifeHours: parseOptionalLife(body.usefulLifeHours),
     maintenanceCostPerHour: parseOptionalRate(body.maintenanceCostPerHour, "Maintenance cost"),
+    countAcquisitionAsExpense,
+    purchasedAt,
   };
 }
 
-export function parseUpdatePrinter(body: unknown) {
+export function parseUpdatePrinter(body: unknown): Partial<PrinterInput> {
   if (!isRecord(body)) throw apiError("bad_request", "validation", "Printer data is invalid.");
-  const changes: Partial<ReturnType<typeof parseCreatePrinter>> = {};
+  const changes: Partial<PrinterInput> = {};
   if ("name" in body) changes.name = parseRequiredString(body.name, "Printer name", 100);
   if ("model" in body) changes.model = parseOptionalString(body.model, "Model", 100) ?? null;
   if ("powerKw" in body) changes.powerKw = parseScaledDecimal(body.powerKw, "Power", 4, { integerDigits: 6 });
@@ -133,10 +152,41 @@ export function parseUpdatePrinter(body: unknown) {
   if ("maintenanceCostPerHour" in body) {
     changes.maintenanceCostPerHour = parseOptionalRate(body.maintenanceCostPerHour, "Maintenance cost");
   }
+  if ("countAcquisitionAsExpense" in body) {
+    changes.countAcquisitionAsExpense = parseBooleanFlag(body.countAcquisitionAsExpense);
+    if (!changes.countAcquisitionAsExpense) {
+      changes.purchasedAt = null;
+    }
+  }
+  if ("purchasedAt" in body && changes.countAcquisitionAsExpense !== false) {
+    changes.purchasedAt =
+      body.purchasedAt === undefined || body.purchasedAt === null || body.purchasedAt === ""
+        ? null
+        : parseRequiredPurchaseDate(body.purchasedAt);
+  }
   if (Object.keys(changes).length === 0) {
     throw apiError("bad_request", "validation", "No changes were provided.");
   }
   return changes;
+}
+
+export function assertAcquisitionExpense(input: {
+  countAcquisitionAsExpense: boolean;
+  acquisitionCost: string | null;
+  purchasedAt: string | null;
+}): void {
+  if (!input.countAcquisitionAsExpense) {
+    if (input.purchasedAt !== null) {
+      throw apiError("bad_request", "validation", "Purchase date is only valid when counting acquisition as an expense.");
+    }
+    return;
+  }
+  if (input.acquisitionCost === null) {
+    throw apiError("bad_request", "validation", "Acquisition cost is required when counting it as an expense.");
+  }
+  if (input.purchasedAt === null) {
+    throw apiError("bad_request", "validation", "Purchase date is required when counting acquisition as an expense.");
+  }
 }
 
 export function parseCostSettings(body: unknown): {
@@ -267,6 +317,40 @@ function parseOptionalPercentage(value: unknown, label: string): string | null {
 function parseOptionalMoney(value: unknown, label: string): string | null {
   if (value === undefined || value === null || value === "") return null;
   return parseScaledDecimal(value, label, 2, { allowZero: true, integerDigits: 12 });
+}
+
+function parseBooleanFlag(value: unknown, fallback?: boolean): boolean {
+  if (value === undefined || value === null || value === "") {
+    if (fallback !== undefined) return fallback;
+    throw apiError("bad_request", "validation", "Count acquisition as expense is invalid.");
+  }
+  if (typeof value === "boolean") return value;
+  throw apiError("bad_request", "validation", "Count acquisition as expense is invalid.");
+}
+
+function parseRequiredPurchaseDate(value: unknown): string {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw apiError("bad_request", "validation", "Purchase date is invalid.");
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return businessDayBounds(assertCalendarDate(value)).gte.toISOString();
+  }
+  if (Number.isNaN(Date.parse(value))) {
+    throw apiError("bad_request", "validation", "Purchase date is invalid.");
+  }
+  return new Date(value).toISOString();
+}
+
+function assertCalendarDate(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw apiError("bad_request", "validation", "Date is invalid.");
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day) {
+    throw apiError("bad_request", "validation", "Date is invalid.");
+  }
+  return value;
 }
 
 function parseOptionalRate(value: unknown, label: string): string | null {

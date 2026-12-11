@@ -366,6 +366,44 @@ test("dashboard series, expense audit, list thresholds, and permission blocks", 
   });
   assert.equal(current.status, 201, JSON.stringify(current.payload));
 
+  const missingDate = await request("/api/v1/costs/printers", {
+    method: "POST",
+    body: {
+      name: "Sin fecha",
+      powerKw: "0.35",
+      acquisitionCost: "500.00",
+      countAcquisitionAsExpense: true,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(missingDate.status, 400, JSON.stringify(missingDate.payload));
+
+  const missingCost = await request("/api/v1/costs/printers", {
+    method: "POST",
+    body: {
+      name: "Sin costo",
+      powerKw: "0.35",
+      countAcquisitionAsExpense: true,
+      purchasedAt: day,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(missingCost.status, 400, JSON.stringify(missingCost.payload));
+
+  const ignoredCost = await request("/api/v1/costs/printers", {
+    method: "POST",
+    body: {
+      name: "Costo sin check",
+      powerKw: "0.35",
+      acquisitionCost: "999.00",
+      countAcquisitionAsExpense: false,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(ignoredCost.status, 201, JSON.stringify(ignoredCost.payload));
+  assert.equal(ignoredCost.payload.countAcquisitionAsExpense, false);
+  assert.equal(ignoredCost.payload.purchasedAt, null);
+
   const dashboard = await request("/api/v1/dashboard", { cookies: admin.cookies });
   assert.equal(dashboard.status, 200, JSON.stringify(dashboard.payload));
   assert.equal(dashboard.payload.series.length, 30);
@@ -373,6 +411,44 @@ test("dashboard series, expense audit, list thresholds, and permission blocks", 
   const point = dashboard.payload.series.find((item) => item.date === day);
   assert.deepEqual(point, { date: day, sales: "200.00", expenses: "100.00", profit: "100.00" });
   assert.deepEqual(dashboard.payload.metrics, { sales: "200.00", expenses: "100.00", profit: "100.00" });
+  assert.deepEqual(dashboard.payload.series.at(-2), {
+    date: dashboard.payload.series.at(-2).date,
+    sales: "0.00",
+    expenses: "0.00",
+    profit: "0.00",
+  });
+
+  const countedPrinter = await request("/api/v1/costs/printers", {
+    method: "POST",
+    body: {
+      name: "Impresora como gasto",
+      powerKw: "0.35",
+      acquisitionCost: "500.00",
+      countAcquisitionAsExpense: true,
+      purchasedAt: day,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(countedPrinter.status, 201, JSON.stringify(countedPrinter.payload));
+  assert.equal(countedPrinter.payload.countAcquisitionAsExpense, true);
+  assert.equal(countedPrinter.payload.purchasedAt, day);
+  assert.equal(countedPrinter.payload.acquisitionCost, "500.00");
+
+  const withPrinter = await request("/api/v1/dashboard", { cookies: admin.cookies });
+  assert.equal(withPrinter.status, 200, JSON.stringify(withPrinter.payload));
+  assert.deepEqual(withPrinter.payload.series.find((item) => item.date === day), {
+    date: day,
+    sales: "200.00",
+    expenses: "600.00",
+    profit: "-400.00",
+  });
+  assert.deepEqual(withPrinter.payload.metrics, { sales: "200.00", expenses: "600.00", profit: "-400.00" });
+  assert.deepEqual(withPrinter.payload.series.at(-2), {
+    date: withPrinter.payload.series.at(-2).date,
+    sales: "0.00",
+    expenses: "0.00",
+    profit: "0.00",
+  });
 
   assert.equal(dashboard.payload.pendingOrders.total, 1);
   assert.equal(dashboard.payload.pendingOrders.items.length, 1);
@@ -430,7 +506,7 @@ test("dashboard series, expense audit, list thresholds, and permission blocks", 
   assert.equal(JSON.stringify(ordersView.payload).includes("Impresora vencida"), false);
 
   const paymentsView = await request("/api/v1/dashboard", { cookies: paymentsRead });
-  assert.deepEqual(paymentsView.payload.metrics, { sales: "200.00", expenses: "100.00", profit: "100.00" });
+  assert.deepEqual(paymentsView.payload.metrics, { sales: "200.00", expenses: "600.00", profit: "-400.00" });
   assert.equal(paymentsView.payload.pendingOrders, null);
   assert.equal(paymentsView.payload.maintenance, null);
   assert.equal(paymentsView.payload.lowMaterials, null);

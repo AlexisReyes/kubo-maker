@@ -66,7 +66,7 @@ export class DashboardService {
     const zone = businessTimeZone();
     const gte = businessDayBounds(dates[0], zone).gte;
     const lt = businessDayBounds(dates[dates.length - 1], zone).lt;
-    const [payments, lots, operating] = await Promise.all([
+    const [payments, lots, operating, printers] = await Promise.all([
       this.prisma.client.payment.findMany({
         where: { paidAt: { gte, lt } },
         select: { amount: true, paidAt: true },
@@ -81,6 +81,14 @@ export class DashboardService {
       this.prisma.client.operatingExpense.findMany({
         where: { spentAt: { gte, lt } },
         select: { amount: true, spentAt: true },
+      }),
+      this.prisma.client.printer.findMany({
+        where: {
+          countAcquisitionAsExpense: true,
+          purchasedAt: { gte, lt },
+          acquisitionCost: { not: null },
+        },
+        select: { acquisitionCost: true, purchasedAt: true },
       }),
     ]);
     return buildDashboardSeries(dates, {
@@ -97,6 +105,15 @@ export class DashboardService {
           date: businessCalendarDate(expense.spentAt, zone),
           amount: fixed(expense.amount, 2),
         })),
+        ...printers.flatMap((printer) => {
+          if (printer.acquisitionCost === null || printer.purchasedAt === null) return [];
+          return [
+            {
+              date: businessCalendarDate(printer.purchasedAt, zone),
+              amount: fixed(printer.acquisitionCost, 2),
+            },
+          ];
+        }),
       ],
     });
   }

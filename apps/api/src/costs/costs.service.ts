@@ -9,11 +9,14 @@ import {
   type MarginScope,
 } from "@kubo-maker/shared";
 import { AuditService } from "../audit/audit.service";
+import { businessDayBounds } from "../commerce/business-time";
 import { apiError } from "../http/api-error";
 import { lockMaterialRows, runStockTransaction } from "../inventory/material-lock";
-import type {
-  CalculationAddition,
-  CalculationMaterial,
+import {
+  assertAcquisitionExpense,
+  type CalculationAddition,
+  type CalculationMaterial,
+  type PrinterInput,
 } from "../http/inventory-validation";
 import { fixed, toFifoLot } from "../inventory/inventory-views";
 import { PrismaService } from "../prisma/prisma.service";
@@ -30,6 +33,14 @@ import {
   type PrinterView,
 } from "./cost-views";
 import { priceManufacturing, type PricingPrinter, type PricingSettings } from "./price-manufacturing";
+
+function printerPurchasedAt(value: string | null): Date | null {
+  if (value === null) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return businessDayBounds(value).gte;
+  }
+  return new Date(value);
+}
 
 type Tx = Prisma.TransactionClient;
 type RecalcScope =
@@ -73,8 +84,14 @@ export class CostsService {
 
   async createPrinter(actor: AuthenticatedUser, input: PrinterInput): Promise<PrinterView> {
     this.assertDepreciation(input);
+    assertAcquisitionExpense(input);
     return this.prisma.client.$transaction(async (tx) => {
-      const printer = await tx.printer.create({ data: input });
+      const printer = await tx.printer.create({
+        data: {
+          ...input,
+          purchasedAt: printerPurchasedAt(input.purchasedAt),
+        },
+      });
       const view = presentPrinter(printer);
       await this.audit.record(tx, {
         userId: actor.id,
@@ -96,9 +113,26 @@ export class CostsService {
       this.prisma.client.$transaction(async (tx) => {
       const existing = await tx.printer.findUnique({ where: { id: printerId } });
       if (!existing) throw apiError("not_found", "not_found", "Printer does not exist.");
-      const next = { ...presentPrinter(existing), ...changes };
+      const next = {
+        ...presentPrinter(existing),
+        ...changes,
+      };
+      if (!next.countAcquisitionAsExpense) {
+        next.purchasedAt = null;
+        changes = { ...changes, purchasedAt: null };
+      }
       this.assertDepreciation(next);
-      const printer = await tx.printer.update({ where: { id: printerId }, data: changes });
+      assertAcquisitionExpense({
+        countAcquisitionAsExpense: next.countAcquisitionAsExpense,
+        acquisitionCost: next.acquisitionCost,
+        purchasedAt: next.purchasedAt,
+      });
+      const { purchasedAt: _purchasedAt, ...scalarChanges } = changes;
+      const data: Prisma.PrinterUpdateInput = { ...scalarChanges };
+      if ("purchasedAt" in changes || !next.countAcquisitionAsExpense) {
+        data.purchasedAt = printerPurchasedAt(next.purchasedAt);
+      }
+      const printer = await tx.printer.update({ where: { id: printerId }, data });
       const view = presentPrinter(printer);
       await this.audit.record(tx, {
         userId: actor.id,
@@ -584,16 +618,6 @@ export class CostsService {
     throw apiError(status, code, message);
   }
 }
-
-type PrinterInput = {
-  name: string;
-  model: string | null;
-  powerKw: string;
-  acquisitionCost: string | null;
-  residualValue: string | null;
-  usefulLifeHours: string | null;
-  maintenanceCostPerHour: string | null;
-};
 
 type SettingsInput = {
   electricityPriceKwh: string;

@@ -67,23 +67,24 @@ export function buildDashboardSeries(
   const allowed = new Set(dates);
   const sales = groupAmounts(movements.sales, allowed);
   const expenses = groupAmounts(movements.expenses, allowed);
+  let runningSales = "0.00";
+  let runningExpenses = "0.00";
   const series = dates.map((date) => {
-    const daySales = sumMoney(sales.get(date) ?? []);
-    const dayExpenses = sumMoney(expenses.get(date) ?? []);
+    runningSales = sumMoney([runningSales, sumMoney(sales.get(date) ?? [])]);
+    runningExpenses = sumMoney([runningExpenses, sumMoney(expenses.get(date) ?? [])]);
     return {
       date,
-      sales: daySales,
-      expenses: dayExpenses,
-      profit: subtractMoney(daySales, dayExpenses),
+      sales: runningSales,
+      expenses: runningExpenses,
+      profit: subtractMoney(runningSales, runningExpenses),
     };
   });
-  const totalSales = sumMoney(series.map((point) => point.sales));
-  const totalExpenses = sumMoney(series.map((point) => point.expenses));
+  const last = series.at(-1) ?? { sales: "0.00", expenses: "0.00", profit: "0.00" };
   return {
     metrics: {
-      sales: totalSales,
-      expenses: totalExpenses,
-      profit: subtractMoney(totalSales, totalExpenses),
+      sales: last.sales,
+      expenses: last.expenses,
+      profit: last.profit,
     },
     series,
   };

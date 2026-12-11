@@ -9,6 +9,7 @@ import type {
   ProductVariant,
 } from "@prisma/client";
 import { depreciationPerHour, type RoundingMode } from "@kubo-maker/shared";
+import { businessCalendarDate } from "../commerce/business-time";
 import { fixed } from "../inventory/inventory-views";
 
 export type PrinterView = {
@@ -21,6 +22,8 @@ export type PrinterView = {
   usefulLifeHours: string | null;
   maintenanceCostPerHour: string | null;
   depreciationPerHour: string | null;
+  countAcquisitionAsExpense: boolean;
+  purchasedAt: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -98,6 +101,8 @@ export function presentPrinter(printer: Printer): PrinterView {
     maintenanceCostPerHour:
       printer.maintenanceCostPerHour === null ? null : fixed(printer.maintenanceCostPerHour, 4),
     depreciationPerHour: depreciation,
+    countAcquisitionAsExpense: printer.countAcquisitionAsExpense,
+    purchasedAt: printer.purchasedAt === null ? null : businessCalendarDate(printer.purchasedAt),
     isActive: printer.isActive,
     createdAt: printer.createdAt.toISOString(),
     updatedAt: printer.updatedAt.toISOString(),

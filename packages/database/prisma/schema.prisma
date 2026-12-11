@@ -286,22 +286,25 @@ model InventoryMovement {
 }
 
 model Printer {
-  id                      String           @id @default(uuid()) @db.Uuid
-  name                    String           @db.VarChar(100)
-  model                   String?          @db.VarChar(100)
-  powerKw                 Decimal          @map("power_kw") @db.Decimal(10, 4)
-  acquisitionCost         Decimal?         @map("acquisition_cost") @db.Decimal(14, 2)
-  residualValue           Decimal?         @map("residual_value") @db.Decimal(14, 2)
-  usefulLifeHours         Decimal?         @map("useful_life_hours") @db.Decimal(14, 2)
-  maintenanceCostPerHour  Decimal?         @map("maintenance_cost_per_hour") @db.Decimal(14, 4)
-  isActive                Boolean          @default(true) @map("is_active")
-  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
-  profiles                CostProfile[]
-  calculations            CostCalculation[]
-  productionJobs          ProductionJob[]
-  maintenanceSchedules    PrinterMaintenanceSchedule[]
+  id                         String           @id @default(uuid()) @db.Uuid
+  name                       String           @db.VarChar(100)
+  model                      String?          @db.VarChar(100)
+  powerKw                    Decimal          @map("power_kw") @db.Decimal(10, 4)
+  acquisitionCost            Decimal?         @map("acquisition_cost") @db.Decimal(14, 2)
+  residualValue              Decimal?         @map("residual_value") @db.Decimal(14, 2)
+  usefulLifeHours            Decimal?         @map("useful_life_hours") @db.Decimal(14, 2)
+  maintenanceCostPerHour     Decimal?         @map("maintenance_cost_per_hour") @db.Decimal(14, 4)
+  countAcquisitionAsExpense  Boolean          @default(false) @map("count_acquisition_as_expense")
+  purchasedAt                DateTime?        @map("purchased_at") @db.Timestamptz(6)
+  isActive                   Boolean          @default(true) @map("is_active")
+  createdAt                  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  profiles                   CostProfile[]
+  calculations               CostCalculation[]
+  productionJobs             ProductionJob[]
+  maintenanceSchedules       PrinterMaintenanceSchedule[]
 
+  @@index([purchasedAt])
   @@map("printers")
 }
 

@@ -21,7 +21,10 @@ COPY packages/database/prisma packages/database/prisma
 # Present only so `prisma generate` can read the schema. Not a runtime secret.
 ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/kubo_maker
 
-RUN npm ci
+# The mount survives lockfile changes and is not copied into the image.
+# locked: the npm cache is not safe for concurrent writers.
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+  npm ci
 
 COPY . .
 
@@ -35,7 +38,13 @@ ENV NODE_ENV=production \
   KUBO_STORAGE_DIR=/var/lib/kubo-maker/production/storage \
   NEXT_TELEMETRY_DISABLED=1
 
-RUN BETTER_AUTH_URL=https://build.invalid \
+# Cache mounts survive source changes and stay out of the image.
+# locked: npm and the Next cache are not safe for concurrent writers.
+# The rm is a separate instruction: deleting the mount target would wipe the
+# persistent Next cache. This layer is the filesystem the runtime stage copies.
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    --mount=type=cache,target=/app/apps/web/.next/cache,sharing=locked \
+  BETTER_AUTH_URL=https://build.invalid \
   BETTER_AUTH_SECRET=docker-build-only-secret-not-used-at-runtime \
   npm run build \
   && npm prune --omit=dev \
@@ -44,6 +53,8 @@ RUN BETTER_AUTH_URL=https://build.invalid \
   && test -f apps/web/.next/BUILD_ID \
   && test -f node_modules/.bin/prisma \
   && node -e "require('argon2'); require('@prisma/client')"
+
+RUN rm -rf apps/web/.next/cache
 
 FROM node:24-bookworm-slim AS runtime
 
