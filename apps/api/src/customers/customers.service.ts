@@ -1,7 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import type { ProspectingSource } from "@kubo-maker/shared";
 import { AuditService } from "../audit/audit.service";
 import { apiError } from "../http/api-error";
+import { fixed } from "../inventory/inventory-views";
 import { PrismaService } from "../prisma/prisma.service";
 import type { AuthenticatedUser } from "../security/authenticated-request";
 
@@ -11,27 +13,35 @@ export type PublicCustomer = {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  prospectingSource: ProspectingSource | null;
+  totalSold: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
 };
 
-function presentCustomer(customer: {
-  id: string;
-  name: string;
-  phone: string | null;
-  email: string | null;
-  notes: string | null;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}): PublicCustomer {
+function presentCustomer(
+  customer: {
+    id: string;
+    name: string;
+    phone: string | null;
+    email: string | null;
+    notes: string | null;
+    prospectingSource: string | null;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+  },
+  totalSold: string,
+): PublicCustomer {
   return {
     id: customer.id,
     name: customer.name,
     phone: customer.phone,
     email: customer.email,
     notes: customer.notes,
+    prospectingSource: customer.prospectingSource as ProspectingSource | null,
+    totalSold,
     isActive: customer.isActive,
     createdAt: customer.createdAt.toISOString(),
     updatedAt: customer.updatedAt.toISOString(),
@@ -73,7 +83,13 @@ export class CustomersService {
         skip: input.offset,
       }),
     ]);
-    return { total, customers: customers.map(presentCustomer) };
+    const soldByCustomer = await this.totalSoldByCustomerIds(customers.map((customer) => customer.id));
+    return {
+      total,
+      customers: customers.map((customer) =>
+        presentCustomer(customer, soldByCustomer.get(customer.id) ?? "0.00"),
+      ),
+    };
   }
 
   async get(customerId: string): Promise<PublicCustomer> {
@@ -81,7 +97,8 @@ export class CustomersService {
     if (!customer) {
       throw apiError("not_found", "not_found", "Customer does not exist.");
     }
-    return presentCustomer(customer);
+    const soldByCustomer = await this.totalSoldByCustomerIds([customer.id]);
+    return presentCustomer(customer, soldByCustomer.get(customer.id) ?? "0.00");
   }
 
   async history(customerId: string): Promise<{
@@ -121,11 +138,17 @@ export class CustomersService {
 
   async create(
     actor: AuthenticatedUser,
-    input: { name: string; phone: string | null; email: string | null; notes: string | null },
+    input: {
+      name: string;
+      phone: string | null;
+      email: string | null;
+      notes: string | null;
+      prospectingSource: ProspectingSource | null;
+    },
   ): Promise<PublicCustomer> {
     return this.prisma.client.$transaction(async (tx) => {
       const customer = await tx.customer.create({ data: input });
-      const presented = presentCustomer(customer);
+      const presented = presentCustomer(customer, "0.00");
       await this.audit.record(tx, {
         userId: actor.id,
         action: "customer.created",
@@ -145,6 +168,7 @@ export class CustomersService {
       phone?: string | null;
       email?: string | null;
       notes?: string | null;
+      prospectingSource?: ProspectingSource | null;
     },
   ): Promise<PublicCustomer> {
     return this.prisma.client.$transaction(async (tx) => {
@@ -156,13 +180,18 @@ export class CustomersService {
         where: { id: customerId },
         data: changes,
       });
-      const presented = presentCustomer(customer);
+      const sold = await tx.order.aggregate({
+        where: { customerId },
+        _sum: { total: true },
+      });
+      const totalSold = sold._sum.total === null ? "0.00" : fixed(sold._sum.total, 2);
+      const presented = presentCustomer(customer, totalSold);
       await this.audit.record(tx, {
         userId: actor.id,
         action: "customer.updated",
         entityType: "customer",
         entityId: customer.id,
-        previousData: presentCustomer(existing),
+        previousData: presentCustomer(existing, totalSold),
         newData: presented,
       });
       return presented;
@@ -183,16 +212,35 @@ export class CustomersService {
         where: { id: customerId },
         data: { isActive },
       });
-      const presented = presentCustomer(customer);
+      const sold = await tx.order.aggregate({
+        where: { customerId },
+        _sum: { total: true },
+      });
+      const totalSold = sold._sum.total === null ? "0.00" : fixed(sold._sum.total, 2);
+      const presented = presentCustomer(customer, totalSold);
       await this.audit.record(tx, {
         userId: actor.id,
         action: isActive ? "customer.activated" : "customer.deactivated",
         entityType: "customer",
         entityId: customer.id,
-        previousData: presentCustomer(existing),
+        previousData: presentCustomer(existing, totalSold),
         newData: presented,
       });
       return presented;
     });
+  }
+
+  private async totalSoldByCustomerIds(customerIds: string[]): Promise<Map<string, string>> {
+    const sold = new Map<string, string>();
+    if (customerIds.length === 0) return sold;
+    const rows = await this.prisma.client.order.groupBy({
+      by: ["customerId"],
+      where: { customerId: { in: customerIds } },
+      _sum: { total: true },
+    });
+    for (const row of rows) {
+      sold.set(row.customerId, row._sum.total === null ? "0.00" : fixed(row._sum.total, 2));
+    }
+    return sold;
   }
 }

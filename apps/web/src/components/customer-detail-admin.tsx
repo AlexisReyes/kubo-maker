@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { EmptyState } from "@/components/empty-state";
-import { Field } from "@/components/field";
+import { Field, SelectControl } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { mutate } from "@/lib/api";
 import { notifyResult } from "@/lib/notify";
-import type { ManagedCustomer } from "./customers-admin";
+import { PROSPECTING_LABELS, PROSPECTING_OPTIONS, type ManagedCustomer } from "./customers-admin";
 
 export type CustomerHistoryEntry = {
   id: string;
@@ -38,18 +38,23 @@ export function CustomerDetailAdmin({
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const sourceLabel = customer.prospectingSource
+    ? (PROSPECTING_LABELS[customer.prospectingSource] ?? customer.prospectingSource)
+    : "Sin especificar";
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage) return;
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const source = String(form.get("prospectingSource") ?? "").trim();
     setPending(true);
     const result = await mutate(`/api/v1/customers/${customer.id}`, "PATCH", {
       name: form.get("name"),
       phone: form.get("phone") || null,
       email: form.get("email") || null,
       notes: form.get("notes") || null,
+      prospectingSource: source === "" ? null : source,
     });
     setPending(false);
     if (!notifyResult(result, "Cliente actualizado.")) return;
@@ -69,7 +74,7 @@ export function CustomerDetailAdmin({
     <section className="grid gap-4">
       <PageHeader
         title={customer.name}
-        description={`${customer.phone ?? "Sin teléfono"} · ${customer.email ?? "Sin correo"}`}
+        description={`${customer.phone ?? "Sin teléfono"} · ${customer.email ?? "Sin correo"} · ${sourceLabel} · Vendido $${customer.totalSold}`}
         actions={
           <>
             <StatusBadge active={customer.isActive} />
@@ -105,6 +110,16 @@ export function CustomerDetailAdmin({
               </Field>
               <Field label="Correo">
                 <Input name="email" type="email" maxLength={255} defaultValue={customer.email ?? ""} />
+              </Field>
+              <Field label="Fuente de prospección">
+                <SelectControl name="prospectingSource" defaultValue={customer.prospectingSource ?? ""}>
+                  <option value="">Sin especificar</option>
+                  {PROSPECTING_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </SelectControl>
               </Field>
               <Field label="Notas">
                 <Input name="notes" maxLength={5000} defaultValue={customer.notes ?? ""} />

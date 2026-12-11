@@ -256,10 +256,85 @@ test("catalog and customers flows enforce permissions, SKU rules, images, and em
       phone: "5551234567",
       email: "cliente@kubo.test",
       notes: "Preferencia matutina",
+      prospectingSource: "WHATSAPP",
     },
     ...(await authorized(salesCookies)),
   });
   assert.equal(customer.status, 201, JSON.stringify(customer.payload));
+  assert.equal(customer.payload.prospectingSource, "WHATSAPP");
+  assert.equal(customer.payload.totalSold, "0.00");
+
+  const invalidSource = await request("/api/v1/customers", {
+    method: "POST",
+    body: {
+      name: "Cliente inválido",
+      prospectingSource: "TWITTER",
+    },
+    ...(await authorized(salesCookies)),
+  });
+  assert.equal(invalidSource.status, 400);
+
+  const otherCustomer = await request("/api/v1/customers", {
+    method: "POST",
+    body: {
+      name: "Cliente Otro",
+      prospectingSource: "FACEBOOK",
+    },
+    ...(await authorized(salesCookies)),
+  });
+  assert.equal(otherCustomer.status, 201, JSON.stringify(otherCustomer.payload));
+
+  await prisma.order.createMany({
+    data: [
+      {
+        folio: "PED-CAT-1",
+        customerId: customer.payload.id,
+        status: "OPEN",
+        subtotal: "100.00",
+        discountAmount: "0.00",
+        total: "100.00",
+        deliveryName: "Cliente Demo",
+        deliveryAddress: { street: "Calle 1", city: "CDMX", state: "CDMX", zip: "01000" },
+      },
+      {
+        folio: "PED-CAT-2",
+        customerId: customer.payload.id,
+        status: "OPEN",
+        subtotal: "50.50",
+        discountAmount: "0.00",
+        total: "50.50",
+        deliveryName: "Cliente Demo",
+        deliveryAddress: { street: "Calle 1", city: "CDMX", state: "CDMX", zip: "01000" },
+      },
+      {
+        folio: "PED-CAT-3",
+        customerId: otherCustomer.payload.id,
+        status: "OPEN",
+        subtotal: "20.00",
+        discountAmount: "0.00",
+        total: "20.00",
+        deliveryName: "Cliente Otro",
+        deliveryAddress: { street: "Calle 2", city: "CDMX", state: "CDMX", zip: "01000" },
+      },
+    ],
+  });
+
+  const listed = await request("/api/v1/customers?includeInactive=true&limit=100", {
+    cookies: salesCookies,
+  });
+  assert.equal(listed.status, 200);
+  const listedDemo = listed.payload.customers.find((item) => item.id === customer.payload.id);
+  const listedOther = listed.payload.customers.find((item) => item.id === otherCustomer.payload.id);
+  assert.equal(listedDemo.totalSold, "150.50");
+  assert.equal(listedDemo.prospectingSource, "WHATSAPP");
+  assert.equal(listedOther.totalSold, "20.00");
+
+  const fetched = await request(`/api/v1/customers/${customer.payload.id}`, {
+    cookies: salesCookies,
+  });
+  assert.equal(fetched.status, 200);
+  assert.equal(fetched.payload.totalSold, "150.50");
+  assert.equal(fetched.payload.prospectingSource, "WHATSAPP");
 
   const productionCustomer = await request("/api/v1/customers", { cookies: productionCookies });
   assert.equal(productionCustomer.status, 403);
@@ -268,7 +343,8 @@ test("catalog and customers flows enforce permissions, SKU rules, images, and em
     cookies: salesCookies,
   });
   assert.equal(history.status, 200);
-  assert.deepEqual(history.payload, { quotes: [], orders: [] });
+  assert.equal(history.payload.quotes.length, 0);
+  assert.equal(history.payload.orders.length, 2);
 
   const audits = await prisma.auditLog.findMany({
     where: { action: { in: ["product_image.created", "customer.created", "product.created"] } },

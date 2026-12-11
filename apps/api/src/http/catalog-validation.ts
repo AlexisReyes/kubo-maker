@@ -1,4 +1,9 @@
-import { PRODUCT_TYPES, type ProductType } from "@kubo-maker/shared";
+import {
+  PRODUCT_TYPES,
+  PROSPECTING_SOURCES,
+  type ProductType,
+  type ProspectingSource,
+} from "@kubo-maker/shared";
 import { apiError } from "./api-error";
 import { isRecord, parseEmail, parseUuid } from "./validation";
 
@@ -216,11 +221,20 @@ export function parseUpdateVariant(body: unknown): {
   return changes;
 }
 
+function parseProspectingSource(value: unknown): ProspectingSource | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || !(PROSPECTING_SOURCES as readonly string[]).includes(value)) {
+    throw apiError("bad_request", "validation", "Prospecting source is invalid.");
+  }
+  return value as ProspectingSource;
+}
+
 export function parseCreateCustomer(body: unknown): {
   name: string;
   phone: string | null;
   email: string | null;
   notes: string | null;
+  prospectingSource: ProspectingSource | null;
 } {
   if (!isRecord(body)) {
     throw apiError("bad_request", "validation", "Customer data is invalid.");
@@ -231,6 +245,7 @@ export function parseCreateCustomer(body: unknown): {
     phone: parseOptionalString(body.phone, "Phone", 30) ?? null,
     email: emailRaw === undefined || emailRaw === null ? null : parseEmail(emailRaw),
     notes: parseOptionalString(body.notes, "Notes", 5000) ?? null,
+    prospectingSource: parseProspectingSource(body.prospectingSource),
   };
 }
 
@@ -239,6 +254,7 @@ export function parseUpdateCustomer(body: unknown): {
   phone?: string | null;
   email?: string | null;
   notes?: string | null;
+  prospectingSource?: ProspectingSource | null;
 } {
   if (!isRecord(body)) {
     throw apiError("bad_request", "validation", "Customer data is invalid.");
@@ -248,6 +264,7 @@ export function parseUpdateCustomer(body: unknown): {
     phone?: string | null;
     email?: string | null;
     notes?: string | null;
+    prospectingSource?: ProspectingSource | null;
   } = {};
   if ("name" in body) changes.name = parseRequiredString(body.name, "Customer name", 200);
   if ("phone" in body) changes.phone = parseOptionalString(body.phone, "Phone", 30) ?? null;
@@ -256,6 +273,7 @@ export function parseUpdateCustomer(body: unknown): {
     changes.email = emailRaw === null ? null : parseEmail(emailRaw);
   }
   if ("notes" in body) changes.notes = parseOptionalString(body.notes, "Notes", 5000) ?? null;
+  if ("prospectingSource" in body) changes.prospectingSource = parseProspectingSource(body.prospectingSource);
   if (Object.keys(changes).length === 0) {
     throw apiError("bad_request", "validation", "No changes were provided.");
   }

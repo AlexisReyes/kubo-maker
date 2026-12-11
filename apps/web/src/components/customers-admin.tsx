@@ -4,9 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
-import { Field } from "@/components/field";
+import { Field, SelectControl } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
+import {
+  SortableTableHead,
+  compareNullableNumber,
+  compareText,
+  toggleSort,
+  type SortDirection,
+} from "@/components/sortable-table-head";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,14 +22,30 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { mutate } from "@/lib/api";
 import { notifyResult } from "@/lib/notify";
 
+const PROSPECTING_OPTIONS = [
+  { value: "FACEBOOK", label: "Facebook" },
+  { value: "WHATSAPP", label: "WhatsApp" },
+  { value: "INSTAGRAM", label: "Instagram" },
+  { value: "PERSONAL", label: "Personal" },
+  { value: "OTHER", label: "Otro" },
+] as const;
+
+const PROSPECTING_LABELS: Record<string, string> = Object.fromEntries(
+  PROSPECTING_OPTIONS.map((option) => [option.value, option.label]),
+);
+
 export type ManagedCustomer = {
   id: string;
   name: string;
   phone: string | null;
   email: string | null;
   notes: string | null;
+  prospectingSource: string | null;
+  totalSold: string;
   isActive: boolean;
 };
+
+type CustomerSortKey = "name" | "totalSold";
 
 export function CustomersAdmin({
   customers,
@@ -33,21 +56,37 @@ export function CustomersAdmin({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [sortKey, setSortKey] = useState<CustomerSortKey>("name");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) return customers;
-    return customers.filter((customer) =>
-      `${customer.name} ${customer.phone ?? ""} ${customer.email ?? ""}`.toLowerCase().includes(term),
-    );
-  }, [customers, query]);
+    const filtered = term
+      ? customers.filter((customer) =>
+          `${customer.name} ${customer.phone ?? ""} ${customer.email ?? ""}`.toLowerCase().includes(term),
+        )
+      : customers;
+    return [...filtered].sort((left, right) => {
+      if (sortKey === "name") return compareText(left.name, right.name, sortDirection);
+      return compareNullableNumber(left.totalSold, right.totalSold, sortDirection);
+    });
+  }, [customers, query, sortDirection, sortKey]);
+
+  function sortBy(key: CustomerSortKey) {
+    const next = toggleSort(sortKey, sortDirection, key);
+    setSortKey(next.key);
+    setSortDirection(next.direction);
+  }
 
   async function createCustomer(form: FormData) {
     if (!canManage) return false;
+    const source = String(form.get("prospectingSource") ?? "").trim();
     const result = await mutate("/api/v1/customers", "POST", {
       name: form.get("name"),
       phone: form.get("phone") || null,
       email: form.get("email") || null,
       notes: form.get("notes") || null,
+      prospectingSource: source === "" ? null : source,
     });
     if (!notifyResult(result, "Cliente creado.")) return false;
     router.refresh();
@@ -85,6 +124,16 @@ export function CustomersAdmin({
               <Field label="Correo">
                 <Input name="email" type="email" maxLength={255} />
               </Field>
+              <Field label="Fuente de prospección">
+                <SelectControl name="prospectingSource" defaultValue="">
+                  <option value="">Sin especificar</option>
+                  {PROSPECTING_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </SelectControl>
+              </Field>
               <Field label="Notas">
                 <Input name="notes" maxLength={5000} />
               </Field>
@@ -105,9 +154,21 @@ export function CustomersAdmin({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Nombre</TableHead>
+                  <SortableTableHead
+                    label="Nombre"
+                    active={sortKey === "name"}
+                    direction={sortDirection}
+                    onSort={() => sortBy("name")}
+                  />
                   <TableHead>Teléfono</TableHead>
                   <TableHead>Correo</TableHead>
+                  <TableHead>Fuente</TableHead>
+                  <SortableTableHead
+                    label="Vendido"
+                    active={sortKey === "totalSold"}
+                    direction={sortDirection}
+                    onSort={() => sortBy("totalSold")}
+                  />
                   <TableHead>Estado</TableHead>
                   {canManage ? <TableHead>Acciones</TableHead> : null}
                 </TableRow>
@@ -122,6 +183,12 @@ export function CustomersAdmin({
                     </TableCell>
                     <TableCell>{customer.phone ?? "—"}</TableCell>
                     <TableCell>{customer.email ?? "—"}</TableCell>
+                    <TableCell>
+                      {customer.prospectingSource
+                        ? (PROSPECTING_LABELS[customer.prospectingSource] ?? customer.prospectingSource)
+                        : "—"}
+                    </TableCell>
+                    <TableCell>${customer.totalSold}</TableCell>
                     <TableCell>
                       <StatusBadge active={customer.isActive} />
                     </TableCell>
@@ -142,3 +209,5 @@ export function CustomersAdmin({
     </section>
   );
 }
+
+export { PROSPECTING_OPTIONS, PROSPECTING_LABELS };

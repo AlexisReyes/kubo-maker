@@ -31,6 +31,20 @@ export const ORDER_STATUS_OPEN = "OPEN";
 export const ORDER_STATUSES = [ORDER_STATUS_OPEN] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+export const PROSPECTING_FACEBOOK = "FACEBOOK";
+export const PROSPECTING_WHATSAPP = "WHATSAPP";
+export const PROSPECTING_INSTAGRAM = "INSTAGRAM";
+export const PROSPECTING_PERSONAL = "PERSONAL";
+export const PROSPECTING_OTHER = "OTHER";
+export const PROSPECTING_SOURCES = [
+  PROSPECTING_FACEBOOK,
+  PROSPECTING_WHATSAPP,
+  PROSPECTING_INSTAGRAM,
+  PROSPECTING_PERSONAL,
+  PROSPECTING_OTHER,
+] as const;
+export type ProspectingSource = (typeof PROSPECTING_SOURCES)[number];
+
 export const PAYMENT_CASH = "CASH";
 export const PAYMENT_BANK_TRANSFER = "BANK_TRANSFER";
 export const PAYMENT_CARD = "CARD";

@@ -53,6 +53,12 @@ export {
   DISCOUNT_TYPES,
   ORDER_STATUS_OPEN,
   ORDER_STATUSES,
+  PROSPECTING_FACEBOOK,
+  PROSPECTING_INSTAGRAM,
+  PROSPECTING_OTHER,
+  PROSPECTING_PERSONAL,
+  PROSPECTING_SOURCES,
+  PROSPECTING_WHATSAPP,
   PAYMENT_BANK_TRANSFER,
   PAYMENT_CARD,
   PAYMENT_CASH,
@@ -85,6 +91,7 @@ export type {
   OrderStatus,
   PaymentCoverage,
   PaymentMethod,
+  ProspectingSource,
   QuoteStatus,
 } from "./commerce";
 
