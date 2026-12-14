@@ -4,9 +4,28 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+env:
+  IMAGE_NAME: ghcr.io/alexisreyes/kubo-maker
 
 jobs:
-  verify:
+  lint-typecheck:
+    runs-on: ubuntu-latest
+    env:
+      # prisma generate reads DATABASE_URL during database typecheck.
+      DATABASE_URL: postgresql://build:build@127.0.0.1:5432/kubo_maker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  test:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -42,7 +61,53 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - run: npm ci
+      - name: Write CI env file for API tests
+        # apps/api tests load ../../.env via node --env-file
+        run: |
+          {
+            echo 'DATABASE_URL=postgresql://kubo_maker:kubo_maker_local_only@127.0.0.1:5433/kubo_maker'
+            echo 'BETTER_AUTH_SECRET=ci-better-auth-secret-with-32chars-min'
+            echo 'BETTER_AUTH_URL=http://127.0.0.1:3000'
+            echo 'WEB_ORIGINS=http://127.0.0.1:3000,http://localhost:3000'
+            echo 'API_URL=http://127.0.0.1:4000'
+            echo 'KUBO_STORAGE_DIR=/tmp/kubo-maker-ci-storage'
+            echo 'KUBO_BUSINESS_TIMEZONE=America/Mexico_City'
+            echo 'KUBO_ADMIN_EMAIL=admin@kubo.test'
+            echo 'KUBO_ADMIN_PASSWORD=administrator-password'
+            echo 'NODE_ENV=test'
+          } > .env
       - run: npm run db:migrate
-      - run: npm run verify
+      - run: npm test
         env:
           KUBO_DB_MODE: tcp
+
+  image:
+    needs: [test, lint-typecheck]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      # Needed so cache-to type=gha can write the BuildKit cache.
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:prod
+            ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

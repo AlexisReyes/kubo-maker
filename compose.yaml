@@ -18,10 +18,11 @@ services:
       retries: 10
 
   # Web and API in one container. `docker compose up` does not start this service.
+  # Production pulls the public GHCR image built by GitHub Actions.
   app:
     profiles: [production]
-    image: kubo-maker:prod
-    pull_policy: never
+    image: ghcr.io/alexisreyes/kubo-maker:prod
+    pull_policy: always
     build:
       context: .
       dockerfile: Dockerfile

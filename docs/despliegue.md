@@ -40,18 +40,41 @@ Next reescribe `/api/v1/*` hacia `API_URL` (por defecto `http://127.0.0.1:4000`)
 
 Web y API comparten un contenedor. El guard de producción exige `API_LISTEN_HOST=127.0.0.1`, así que el API no es alcanzable desde otro contenedor. Next es el único proceso publicado. TLS lo sigue terminando el proxy inverso del host, por ejemplo Caddy hacia `127.0.0.1:3000`.
 
+La imagen de producción se construye en GitHub Actions (job `image` en `.github/workflows/verify.yml`) y se publica en GHCR como `ghcr.io/alexisreyes/kubo-maker:prod` (también `sha-<commit>` para rollback). Plataforma: `linux/amd64`. Compose apunta a esa imagen con `pull_policy: always`. El servidor no compila; solo hace pull. El `build:` del servicio `app` queda para recuperación local, no para el flujo habitual de publicación.
+
 Next guarda las rewrites en el build. La imagen fija `API_URL=http://127.0.0.1:4000` al construirla. Dentro del contenedor el API usa el puerto 4000; Next usa `PORT` (3000 si no se define). No publiques el 4000.
 
 `DATABASE_URL` tiene que apuntar a un Postgres alcanzable desde la red del contenedor. Ahí `127.0.0.1` es el propio contenedor, no el host. Al arrancar web y API, la clave local `kubo_maker_local_only` sigue rechazada. `migrate` y `npm run db:seed` no ejecutan ese guard: usan el `DATABASE_URL` que reciban.
 
 Copia `.env.production.example` a `.env.production` (está en `.gitignore`) y completa los secretos. Compose publica Next solo en `127.0.0.1:3000` y fija `PORT`, `API_URL`, `API_LISTEN_HOST` y `KUBO_STORAGE_DIR` para que coincidan con el volumen. Esas claves del servicio pisan las del archivo. El volumen es `kubo_maker_production_storage`, montado en `/var/lib/kubo-maker/production/storage`.
 
-`DATABASE_URL` sale del archivo de entorno. No debe usar la clave local ni `127.0.0.1` del contenedor. El servicio `app` no depende de `db`: el Postgres de desarrollo no es la base de producción.
+`DATABASE_URL` sale del archivo de entorno. No debe usar la clave local ni `127.0.0.1` del contenedor. El servicio `app` no depende de `db`: el Postgres de desarrollo no es la base de producción. `.env.production` se queda en el servidor; no va en la imagen ni en el repo.
+
+### Configurar GHCR (una vez)
+
+1. Antes de hacer el repositorio público, confirma que el historial no tenga secretos. Los `.env` reales están en `.gitignore`; en el repo solo hay plantillas.
+2. Settings del repo → General → Danger zone → Change visibility → Public. Hasta entonces los minutos de Actions salen del cupo incluido del plan Free.
+3. Settings → Actions → General → Workflow permissions → **Read and write permissions**. Si queda en solo lectura, el `GITHUB_TOKEN` no puede subir a GHCR. No hace falta un PAT para publicar.
+4. El primer push a `main` crea el paquete. En el perfil de GitHub: Packages → `kubo-maker` → Package settings → Change visibility → **Public**, y enlázalo al repo si GitHub no lo enlazó. Mientras el paquete sea privado, `docker pull` en el servidor responde access denied.
+5. GHCR no cobra hoy almacenamiento ni transferencia de imágenes de contenedor. El cupo de almacenamiento del Free es para artefactos y otros tipos de paquete.
+
+### Pull en el servidor
+
+Con el paquete público no hace falta `docker login`.
 
 ```bash
-docker compose --profile production build app
+cd /opt/kubo-maker
+docker compose --profile production pull app
 docker compose --profile production run --rm app migrate
 docker compose --profile production up -d app
+```
+
+Para volver a un commit concreto: `docker pull ghcr.io/alexisreyes/kubo-maker:sha-<commit>` y arrancar esa etiqueta (ajusta `image:` en Compose o usa `docker run` / retag local).
+
+Si el paquete queda privado, el servidor necesita un PAT con `read:packages`:
+
+```bash
+echo "$GHCR_READ_TOKEN" | docker login ghcr.io -u AlexisReyes --password-stdin
 ```
 
 La ruta de storage se canonicaliza antes de crear el directorio; si resuelve a `/` o dentro de `/tmp`, el arranque se detiene. El directorio queda escribible por `node` (uid 1000). El proceso de la aplicación corre con ese usuario. El healthcheck y `docker compose exec` siguen como root, porque el entrypoint necesita crear el directorio antes de soltar privilegios. El healthcheck pide `/api/v1/health` a Next, así que falla si cualquiera de los dos procesos no responde.
@@ -89,7 +112,10 @@ El calendario real en el host de producción queda pendiente hasta que exista un
 ## Verificación continua
 
 - Local: `npm run verify` (lint, typecheck, test).
-- GitHub Actions: `.github/workflows/verify.yml` con Postgres de servicio. El archivo está en el repositorio; su ejecución remota no se declara verificada hasta que haya un push autorizado.
+- GitHub Actions (`.github/workflows/verify.yml`), en push a `main`, pull requests y `workflow_dispatch`:
+  - `lint-typecheck`: `npm run lint` y `npm run typecheck`
+  - `test`: Postgres de servicio, migraciones y `npm test`
+  - `image`: construye la imagen `linux/amd64` tras los dos jobs anteriores; en push a `main` la publica en GHCR (`:prod` y `:sha-<commit>`)
 
 ## Parciales
 
