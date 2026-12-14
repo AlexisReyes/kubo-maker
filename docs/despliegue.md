@@ -96,7 +96,7 @@ docker compose --profile production run --rm app npm run db:seed
 ## Respaldos
 
 - `npm run backup -- --database kubo_maker --storage-dir "$KUBO_STORAGE_DIR" --output-dir ./backups/<stamp>`
-- En local usa `pg_dump` dentro del contenedor Compose; con `KUBO_DB_MODE=tcp` (CI) usa el cliente PostgreSQL del host. Empaqueta también el directorio de storage.
+- En local usa `pg_dump` dentro del contenedor Compose. Con `KUBO_DB_MODE=tcp` (CI) usa el cliente PostgreSQL 16 del host, la misma versión mayor que `postgres:16`. Empaqueta también el directorio de storage.
 - `npm run restore -- --database <name> --backup-dir ./backups/<stamp> --storage-dir "$KUBO_STORAGE_DIR"`
 - Restaurar `kubo_maker` exige `--allow-primary`.
 - El ensayo automatizado usa `kubo_maker_restore_drill` y no toca la base de desarrollo.
@@ -114,7 +114,7 @@ El calendario real en el host de producción queda pendiente hasta que exista un
 - Local: `npm run verify` (lint, typecheck, test).
 - GitHub Actions (`.github/workflows/verify.yml`), en push a `main`, pull requests y `workflow_dispatch`:
   - `lint-typecheck`: `npm run lint` y `npm run typecheck`
-  - `test`: Postgres de servicio, migraciones y `npm test`
+  - `test`: Postgres 16 de servicio, cliente PostgreSQL 16, migraciones y `npm test`
   - `image`: construye la imagen `linux/amd64` tras los dos jobs anteriores; en push a `main` la publica en GHCR (`:prod` y `:sha-<commit>`)
 
 ## Parciales
