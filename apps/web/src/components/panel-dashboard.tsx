@@ -278,14 +278,14 @@ function SalesChart({ series }: { series: NonNullable<DashboardPayload["series"]
             data={points}
             margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="date" minTickGap={24} />
-            <YAxis width="auto" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+            <XAxis dataKey="date" minTickGap={24} stroke="var(--muted-foreground)" />
+            <YAxis width="auto" stroke="var(--muted-foreground)" />
             <Tooltip formatter={(value) => moneyLabel(Number(value ?? 0).toFixed(2))} />
             <Legend />
-            <Line type="monotone" dataKey="sales" name="Ventas" stroke="#2449a4" dot={false} isAnimationActive={false} />
-            <Line type="monotone" dataKey="expenses" name="Gastos" stroke="#b45309" dot={false} isAnimationActive={false} />
-            <Line type="monotone" dataKey="profit" name="Utilidad" stroke="#047857" dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="sales" name="Ventas" stroke="var(--chart-sales)" dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="expenses" name="Gastos" stroke="var(--chart-expenses)" dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="profit" name="Utilidad" stroke="var(--chart-profit)" dot={false} isAnimationActive={false} />
           </LineChart>
         </div>
       </CardContent>

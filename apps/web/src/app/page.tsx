@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { AuthShell } from "@/components/auth-shell";
 import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function HomePage() {
   return (
-    <main className="grid min-h-screen place-items-center px-5 py-8">
+    <AuthShell>
       <Card className="w-full max-w-md text-center">
         <CardHeader className="items-center gap-3">
           <BrandMark size="auth" priority />
@@ -24,6 +25,6 @@ export default function HomePage() {
           </Button>
         </CardContent>
       </Card>
-    </main>
+    </AuthShell>
   );
 }

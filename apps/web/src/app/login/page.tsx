@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AuthShell } from "@/components/auth-shell";
 import { BrandMark } from "@/components/brand-mark";
 import { LoginForm } from "@/components/login-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +13,7 @@ export default async function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center px-5 py-8">
+    <AuthShell>
       <Card className="w-full max-w-md">
         <CardHeader className="items-center gap-2 text-center">
           <BrandMark size="auth" priority />
@@ -28,6 +29,6 @@ export default async function LoginPage() {
           </p>
         </CardContent>
       </Card>
-    </main>
+    </AuthShell>
   );
 }

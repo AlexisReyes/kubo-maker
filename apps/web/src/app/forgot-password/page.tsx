@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { AuthShell } from "@/components/auth-shell";
 import { BrandMark } from "@/components/brand-mark";
 import { ForgotPasswordForm } from "@/components/forgot-password-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function ForgotPasswordPage() {
   return (
-    <main className="grid min-h-screen place-items-center px-5 py-8">
+    <AuthShell>
       <Card className="w-full max-w-md">
         <CardHeader className="items-center gap-2 text-center">
           <BrandMark size="auth" priority />
@@ -21,6 +22,6 @@ export default function ForgotPasswordPage() {
           </p>
         </CardContent>
       </Card>
-    </main>
+    </AuthShell>
   );
 }

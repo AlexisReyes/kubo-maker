@@ -43,13 +43,41 @@
   --secondary: #a0cae0;
   --secondary-foreground: #152033;
   --muted: #e8e4de;
-  --muted-foreground: #5c6b7a;
-  --accent: #ea51a1;
+  --muted-foreground: #4f5c6a;
+  --accent: #b91c6a;
   --accent-foreground: #ffffff;
   --destructive: #7a1f1f;
-  --border: #e1e6ec;
-  --input: #c5ced8;
+  --border: #7a8794;
+  --input: #6b7885;
+  --ring: #b91c6a;
+  --chart-sales: #2449a4;
+  --chart-expenses: #b45309;
+  --chart-profit: #047857;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #1a1814;
+  --foreground: #f1ece6;
+  --card: #231f1c;
+  --card-foreground: #f1ece6;
+  --popover: #231f1c;
+  --popover-foreground: #f1ece6;
+  --primary: #7ba3e8;
+  --primary-foreground: #1a1814;
+  --secondary: #2a4050;
+  --secondary-foreground: #e8f0f6;
+  --muted: #2a2622;
+  --muted-foreground: #a8b8c8;
+  --accent: #b91c6a;
+  --accent-foreground: #ffffff;
+  --destructive: #f87171;
+  --border: #7a7168;
+  --input: #8a8075;
   --ring: #ea51a1;
+  --chart-sales: #7ba3e8;
+  --chart-expenses: #d97706;
+  --chart-profit: #34d399;
 }
 
 @layer base {
@@ -62,7 +90,7 @@
   }
 
   body {
-    @apply min-h-screen bg-background text-foreground antialiased;
+    @apply min-h-dvh bg-background text-foreground antialiased;
     margin: 0;
     font-family: Arial, Helvetica, sans-serif;
   }
