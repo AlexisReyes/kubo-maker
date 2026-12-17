@@ -25,6 +25,27 @@ export const LOW_MATERIAL_REMAINING_GRAMS = "500";
 export const LOW_FINISHED_FREE_QUANTITY = "2";
 export const DASHBOARD_SERIES_DAYS = 30;
 export const DASHBOARD_LIST_LIMIT = 10;
+export const DASHBOARD_RANGE_DAYS = [7, 30, 90, 180] as const;
+export const DASHBOARD_DEFAULT_RANGE_DAYS = 7;
+
+export type DashboardRangeDays = (typeof DASHBOARD_RANGE_DAYS)[number];
+
+export class DashboardRangeError extends Error {
+  readonly code = "invalid_range";
+
+  constructor() {
+    super("Dashboard range is invalid.");
+    this.name = "DashboardRangeError";
+  }
+}
+
+export function parseDashboardRangeDays(value: unknown): DashboardRangeDays {
+  if (value === undefined || value === null || value === "") return DASHBOARD_DEFAULT_RANGE_DAYS;
+  if (typeof value !== "string" || !/^\d+$/.test(value)) throw new DashboardRangeError();
+  const days = Number(value);
+  if (!(DASHBOARD_RANGE_DAYS as readonly number[]).includes(days)) throw new DashboardRangeError();
+  return days as DashboardRangeDays;
+}
 
 export class ExpenseCategoryError extends Error {
   readonly code = "invalid_category";

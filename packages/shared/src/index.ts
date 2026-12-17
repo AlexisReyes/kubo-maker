@@ -246,8 +246,11 @@ export type {
 } from "./printer-maintenance";
 
 export {
+  DASHBOARD_DEFAULT_RANGE_DAYS,
   DASHBOARD_LIST_LIMIT,
+  DASHBOARD_RANGE_DAYS,
   DASHBOARD_SERIES_DAYS,
+  DashboardRangeError,
   ExpenseCategoryError,
   LOW_FINISHED_FREE_QUANTITY,
   LOW_MATERIAL_REMAINING_GRAMS,
@@ -262,7 +265,8 @@ export {
   buildDashboardSeries,
   isBelowFinishedThreshold,
   isBelowMaterialThreshold,
+  parseDashboardRangeDays,
   parseOperatingExpenseCategory,
 } from "./expenses";
 
-export type { DashboardMoneyPoint, OperatingExpenseCategory } from "./expenses";
+export type { DashboardMoneyPoint, DashboardRangeDays, OperatingExpenseCategory } from "./expenses";

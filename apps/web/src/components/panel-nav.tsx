@@ -168,14 +168,18 @@ export function PanelNav({ groups, userName, roleName, children }: PanelNavProps
       </header>
 
       <aside
-        className="hidden h-dvh max-h-dvh min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-border bg-card p-4 md:sticky md:top-0 md:flex"
+        className="hidden h-dvh max-h-dvh min-h-0 flex-col gap-4 overflow-hidden border-r border-border bg-card p-4 md:sticky md:top-0 md:flex"
         aria-label="Navegación principal"
       >
         <div className="grid shrink-0 justify-items-start gap-2">
           <BrandMark size="nav" priority />
           <p className="text-sm font-bold tracking-wide text-primary uppercase">Kubo Maker</p>
         </div>
-        <NavGroups groups={groups} pathname={pathname} className="min-h-0 flex-1" />
+        <NavGroups
+          groups={groups}
+          pathname={pathname}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        />
         <Separator className="shrink-0" />
         <NavFooter userName={userName} roleName={roleName} showThemeToggle />
       </aside>

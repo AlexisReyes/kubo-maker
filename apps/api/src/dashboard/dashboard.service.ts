@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import {
   CostingError,
   DASHBOARD_LIST_LIMIT,
-  DASHBOARD_SERIES_DAYS,
+  type DashboardRangeDays,
   MAINTENANCE_STATUS_OVERDUE,
   MAINTENANCE_STATUS_SOON,
   MOVEMENT_PURCHASE,
@@ -42,10 +42,10 @@ export class DashboardService {
     private readonly finished: FinishedInventoryService,
   ) {}
 
-  async get(actor: AuthenticatedUser) {
+  async get(actor: AuthenticatedUser, days: DashboardRangeDays) {
     const permissions = actor.permissions;
     const [money, pendingOrders, maintenance, lowMaterials, lowFinished] = await Promise.all([
-      hasPermission(permissions, PERMISSION_PAYMENTS_READ) ? this.money() : Promise.resolve(null),
+      hasPermission(permissions, PERMISSION_PAYMENTS_READ) ? this.money(days) : Promise.resolve(null),
       hasPermission(permissions, PERMISSION_ORDERS_READ) ? this.pendingOrders() : Promise.resolve(null),
       hasPermission(permissions, PERMISSION_PRODUCTION_READ) ? this.upcomingMaintenance() : Promise.resolve(null),
       hasPermission(permissions, PERMISSION_INVENTORY_READ) ? this.lowMaterials() : Promise.resolve(null),
@@ -61,8 +61,8 @@ export class DashboardService {
     };
   }
 
-  private async money(): Promise<MoneyBlock> {
-    const dates = recentBusinessDates(DASHBOARD_SERIES_DAYS);
+  private async money(days: DashboardRangeDays): Promise<MoneyBlock> {
+    const dates = recentBusinessDates(days);
     const zone = businessTimeZone();
     const gte = businessDayBounds(dates[0], zone).gte;
     const lt = businessDayBounds(dates[dates.length - 1], zone).lt;

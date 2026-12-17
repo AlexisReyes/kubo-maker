@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  DASHBOARD_RANGE_DAYS,
   OPERATING_EXPENSE_CATEGORIES,
+  type DashboardRangeDays,
   type OperatingExpenseCategory,
 } from "@kubo-maker/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { Field, SelectControl } from "@/components/field";
@@ -52,10 +54,12 @@ export function PanelDashboard({
   email,
   canRegisterExpense,
   dashboard,
+  rangeDays,
 }: {
   email: string;
   canRegisterExpense: boolean;
   dashboard: DashboardPayload;
+  rangeDays: DashboardRangeDays;
 }) {
   const router = useRouter();
   const cards = metricCards(dashboard);
@@ -80,7 +84,7 @@ export function PanelDashboard({
     <section className="grid gap-4">
       <PageHeader
         title="Panel"
-        description={`Sesión de ${email}. Ventas, gastos y utilidad de los últimos 30 días.`}
+        description={`Sesión de ${email}. Ventas, gastos y utilidad de los últimos ${rangeDays} días.`}
         actions={
           canRegisterExpense ? (
             <FormDialog
@@ -113,6 +117,8 @@ export function PanelDashboard({
         }
       />
 
+      <RangeSelect days={rangeDays} onChange={(days) => router.push(days === 7 ? "/panel" : `/panel?days=${days}`)} />
+
       {cards.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {cards.map((card) => (
@@ -126,7 +132,7 @@ export function PanelDashboard({
         </div>
       ) : null}
 
-      {dashboard.series ? <SalesChart series={dashboard.series} /> : null}
+      {dashboard.series ? <SalesChart series={dashboard.series} rangeDays={rangeDays} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {dashboard.pendingOrders ? (
@@ -258,7 +264,38 @@ function ListCard({ title, empty, children }: { title: string; empty: string; ch
   );
 }
 
-function SalesChart({ series }: { series: NonNullable<DashboardPayload["series"]> }) {
+function RangeSelect({
+  days,
+  onChange,
+}: {
+  days: DashboardRangeDays;
+  onChange: (days: DashboardRangeDays) => void;
+}) {
+  function handleChange(event: ChangeEvent<HTMLSelectElement>) {
+    const next = Number(event.target.value);
+    if (next === 7 || next === 30 || next === 90 || next === 180) onChange(next);
+  }
+
+  return (
+    <Field label="Periodo" htmlFor="dashboard-range" className="max-w-xs">
+      <SelectControl id="dashboard-range" value={String(days)} onChange={handleChange}>
+        {DASHBOARD_RANGE_DAYS.map((option) => (
+          <option key={option} value={option}>
+            {`Últimos ${option} días`}
+          </option>
+        ))}
+      </SelectControl>
+    </Field>
+  );
+}
+
+function SalesChart({
+  series,
+  rangeDays,
+}: {
+  series: NonNullable<DashboardPayload["series"]>;
+  rangeDays: DashboardRangeDays;
+}) {
   const points = series.map((point) => ({
     date: point.date.slice(5),
     sales: Number(point.sales),
@@ -268,7 +305,7 @@ function SalesChart({ series }: { series: NonNullable<DashboardPayload["series"]
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Últimos 30 días (acumulado)</CardTitle>
+        <CardTitle>{`Últimos ${rangeDays} días (acumulado)`}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="h-72 w-full">

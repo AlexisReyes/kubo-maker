@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
@@ -151,14 +152,6 @@ export function PrintersAdmin({ printers, canManage }: { printers: PrinterRow[];
     return true;
   }
 
-  async function updatePrinter(printerId: string, form: FormData) {
-    if (!canManage) return false;
-    const result = await mutate(`/api/v1/costs/printers/${printerId}`, "PATCH", printerPayload(form));
-    if (!notifyResult(result, "Impresora actualizada.")) return false;
-    router.refresh();
-    return true;
-  }
-
   async function setActive(printer: PrinterRow) {
     const result = await mutate(`/api/v1/costs/printers/${printer.id}/active`, "PATCH", {
       isActive: !printer.isActive,
@@ -204,35 +197,9 @@ export function PrintersAdmin({ printers, canManage }: { printers: PrinterRow[];
                 {printers.map((printer) => (
                   <TableRow key={printer.id}>
                     <TableCell>
-                      {canManage ? (
-                        <FormDialog
-                          key={[
-                            printer.id,
-                            printer.name,
-                            printer.model ?? "",
-                            printer.powerKw,
-                            printer.acquisitionCost ?? "",
-                            printer.residualValue ?? "",
-                            printer.usefulLifeHours ?? "",
-                            printer.maintenanceCostPerHour ?? "",
-                            String(printer.countAcquisitionAsExpense),
-                            printer.purchasedAt ?? "",
-                          ].join("|")}
-                          trigger={
-                            <button type="button" className="text-left font-medium hover:underline">
-                              {printer.name}
-                            </button>
-                          }
-                          title="Editar impresora"
-                          description="Los cálculos ya guardados conservan su importe. Los cálculos nuevos usan estos valores."
-                          submitLabel="Guardar cambios"
-                          onSubmit={(form) => updatePrinter(printer.id, form)}
-                        >
-                          <PrinterFields printer={printer} />
-                        </FormDialog>
-                      ) : (
-                        <span className="font-medium">{printer.name}</span>
-                      )}
+                      <Link href={`/panel/printers/${printer.id}`} className="font-medium hover:underline">
+                        {printer.name}
+                      </Link>
                       <span className="mt-0.5 block text-sm text-muted-foreground">
                         {printer.model ?? "Sin modelo"}
                       </span>
@@ -261,4 +228,89 @@ export function PrintersAdmin({ printers, canManage }: { printers: PrinterRow[];
       )}
     </section>
   );
+}
+
+export function PrinterDetail({ printer, canManage }: { printer: PrinterRow; canManage: boolean }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+
+  async function setActive() {
+    if (!canManage || pending) return;
+    const result = await mutate(`/api/v1/costs/printers/${printer.id}/active`, "PATCH", {
+      isActive: !printer.isActive,
+    });
+    if (!notifyResult(result, printer.isActive ? "Impresora desactivada." : "Impresora activada.")) return;
+    router.refresh();
+  }
+
+  async function updatePrinter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManage || pending) return;
+    const formElement = event.currentTarget;
+    setPending(true);
+    const result = await mutate(`/api/v1/costs/printers/${printer.id}`, "PATCH", printerPayload(new FormData(formElement)));
+    setPending(false);
+    if (!notifyResult(result, "Impresora actualizada.")) return;
+    router.refresh();
+  }
+
+  return (
+    <section className="grid gap-4">
+      <PageHeader
+        title={printer.name}
+        description={[
+          printer.model ?? "Sin modelo",
+          printer.depreciationPerHour ? `depreciación $${printer.depreciationPerHour}/h` : "sin depreciación",
+        ].join(" · ")}
+        actions={
+          <>
+            <StatusBadge active={printer.isActive} />
+            {canManage ? (
+              <Button type="button" variant="outline" onClick={() => void setActive()} disabled={pending}>
+                {printer.isActive ? "Desactivar" : "Activar"}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      {canManage ? (
+        <Card>
+          <CardContent className="grid gap-4 pt-6">
+            <p className="text-sm text-muted-foreground">
+              Los cálculos ya guardados conservan su importe. Los cálculos nuevos usan estos valores.
+            </p>
+            <form className="grid gap-4" onSubmit={(event) => void updatePrinter(event)} key={printerFormKey(printer)}>
+              <PrinterFields printer={printer} />
+              <Button type="submit" disabled={pending}>
+                {pending ? "Guardando…" : "Guardar cambios"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="grid gap-2 pt-6 text-sm">
+            <p>Potencia: {printer.powerKw} kW</p>
+            <p>Mantenimiento/h: {printer.maintenanceCostPerHour ? `$${printer.maintenanceCostPerHour}` : "—"}</p>
+            <p>Costo de adquisición: {printer.acquisitionCost ? `$${printer.acquisitionCost}` : "—"}</p>
+          </CardContent>
+        </Card>
+      )}
+    </section>
+  );
+}
+
+function printerFormKey(printer: PrinterRow): string {
+  return [
+    printer.id,
+    printer.name,
+    printer.model ?? "",
+    printer.powerKw,
+    printer.acquisitionCost ?? "",
+    printer.residualValue ?? "",
+    printer.usefulLifeHours ?? "",
+    printer.maintenanceCostPerHour ?? "",
+    String(printer.countAcquisitionAsExpense),
+    printer.purchasedAt ?? "",
+  ].join("|");
 }

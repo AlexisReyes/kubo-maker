@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DASHBOARD_DEFAULT_RANGE_DAYS,
   DASHBOARD_LIST_LIMIT,
+  DASHBOARD_RANGE_DAYS,
   DASHBOARD_SERIES_DAYS,
+  DashboardRangeError,
   ExpenseCategoryError,
   LOW_FINISHED_FREE_QUANTITY,
   LOW_MATERIAL_REMAINING_GRAMS,
@@ -10,6 +13,7 @@ import {
   buildDashboardSeries,
   isBelowFinishedThreshold,
   isBelowMaterialThreshold,
+  parseDashboardRangeDays,
   parseOperatingExpenseCategory,
 } from "../dist/index.js";
 
@@ -26,6 +30,20 @@ test("operating expense categories are the seven shop costs", () => {
   assert.equal(parseOperatingExpenseCategory("GLUE"), "GLUE");
   assert.throws(() => parseOperatingExpenseCategory("RENT"), ExpenseCategoryError);
   assert.throws(() => parseOperatingExpenseCategory("glue"), ExpenseCategoryError);
+});
+
+test("dashboard presets are 7, 30, 90 and 180 days, defaulting to 7", () => {
+  assert.deepEqual(DASHBOARD_RANGE_DAYS, [7, 30, 90, 180]);
+  assert.equal(DASHBOARD_DEFAULT_RANGE_DAYS, 7);
+  assert.equal(parseDashboardRangeDays(undefined), 7);
+  assert.equal(parseDashboardRangeDays(""), 7);
+  assert.equal(parseDashboardRangeDays("7"), 7);
+  assert.equal(parseDashboardRangeDays("30"), 30);
+  assert.equal(parseDashboardRangeDays("90"), 90);
+  assert.equal(parseDashboardRangeDays("180"), 180);
+  assert.throws(() => parseDashboardRangeDays("15"), DashboardRangeError);
+  assert.throws(() => parseDashboardRangeDays("0"), DashboardRangeError);
+  assert.throws(() => parseDashboardRangeDays("30.5"), DashboardRangeError);
 });
 
 test("low stock thresholds are fixed at under 500 g and under 2 free units", () => {

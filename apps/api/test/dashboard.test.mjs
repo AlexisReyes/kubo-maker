@@ -30,6 +30,11 @@ let prisma;
 let auth;
 let storageDir;
 
+function shiftBusinessInstant(dayOffset) {
+  const [year, month, day] = businessDate().split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + dayOffset, 18, 0, 0)).toISOString();
+}
+
 function businessDate(at = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Mexico_City",
@@ -406,7 +411,7 @@ test("dashboard series, expense audit, list thresholds, and permission blocks", 
 
   const dashboard = await request("/api/v1/dashboard", { cookies: admin.cookies });
   assert.equal(dashboard.status, 200, JSON.stringify(dashboard.payload));
-  assert.equal(dashboard.payload.series.length, 30);
+  assert.equal(dashboard.payload.series.length, 7);
   assert.equal(dashboard.payload.series.at(-1).date, day);
   const point = dashboard.payload.series.find((item) => item.date === day);
   assert.deepEqual(point, { date: day, sales: "200.00", expenses: "100.00", profit: "100.00" });
@@ -512,4 +517,23 @@ test("dashboard series, expense audit, list thresholds, and permission blocks", 
   assert.equal(paymentsView.payload.lowMaterials, null);
   assert.equal(paymentsView.payload.lowFinished, null);
   assert.equal(JSON.stringify(paymentsView.payload).includes(partial.folio), false);
+
+  const month = await request("/api/v1/dashboard?days=30", { cookies: admin.cookies });
+  assert.equal(month.status, 200, JSON.stringify(month.payload));
+  assert.equal(month.payload.series.length, 30);
+  assert.deepEqual(month.payload.metrics, { sales: "200.00", expenses: "600.00", profit: "-400.00" });
+  const quarter = await request("/api/v1/dashboard?days=90", { cookies: admin.cookies });
+  assert.equal(quarter.payload.series.length, 90);
+  const halfYear = await request("/api/v1/dashboard?days=180", { cookies: admin.cookies });
+  assert.equal(halfYear.payload.series.length, 180);
+  const invalidDashboardRange = await request("/api/v1/dashboard?days=15", { cookies: admin.cookies });
+  assert.equal(invalidDashboardRange.status, 400);
+
+  const older = await openOrder(admin.cookies, customer.payload.id, product.payload.id, "10.00");
+  await pay(admin.cookies, older.id, "10.00", shiftBusinessInstant(-20));
+  const week = await request("/api/v1/dashboard?days=7", { cookies: admin.cookies });
+  assert.deepEqual(week.payload.metrics, { sales: "200.00", expenses: "600.00", profit: "-400.00" });
+  const withOlderSale = await request("/api/v1/dashboard?days=30", { cookies: admin.cookies });
+  assert.deepEqual(withOlderSale.payload.metrics, { sales: "210.00", expenses: "600.00", profit: "-390.00" });
+  assert.equal(withOlderSale.payload.series.length, 30);
 });
