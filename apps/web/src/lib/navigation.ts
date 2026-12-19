@@ -46,8 +46,6 @@ export const PANEL_NAV: NavGroup[] = [
     label: "Inventario y costos",
     items: [
       { id: "materials", label: "Materiales", href: "/panel/materials", permission: "inventory.read" },
-      { id: "printers", label: "Impresoras", href: "/panel/printers", permission: "costs.read" },
-      { id: "maintenance", label: "Mantenimiento", href: "/panel/maintenance", permission: "production.read" },
       { id: "costs", label: "Costos", href: "/panel/costs", permission: "costs.read", match: "exact" },
       {
         id: "calculate",
@@ -60,7 +58,11 @@ export const PANEL_NAV: NavGroup[] = [
   {
     id: "production",
     label: "Producción",
-    items: [{ id: "production", label: "Taller", href: "/panel/production", permission: "production.read" }],
+    items: [
+      { id: "production", label: "Taller", href: "/panel/production", permission: "production.read" },
+      { id: "printers", label: "Impresoras", href: "/panel/printers", permission: "production.read" },
+      { id: "maintenance", label: "Mantenimiento", href: "/panel/maintenance", permission: "production.read" },
+    ],
   },
   {
     id: "fulfillment",

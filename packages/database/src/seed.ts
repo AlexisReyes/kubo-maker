@@ -80,7 +80,7 @@ const PERMISSIONS = [
   },
   {
     key: PERMISSION_COSTS_READ,
-    description: "Consultar impresoras, parámetros y cálculos de costo.",
+    description: "Consultar parámetros y cálculos de costo.",
   },
   {
     key: PERMISSION_COSTS_CALCULATE,
@@ -88,7 +88,7 @@ const PERMISSIONS = [
   },
   {
     key: PERMISSION_COSTS_MANAGE,
-    description: "Configurar impresoras, tarifas, márgenes y redondeo.",
+    description: "Configurar tarifas, márgenes y redondeo.",
   },
   {
     key: PERMISSION_QUOTES_READ,
@@ -116,11 +116,11 @@ const PERMISSIONS = [
   },
   {
     key: PERMISSION_PRODUCTION_READ,
-    description: "Consultar órdenes de fabricación, trabajos y avance de calidad.",
+    description: "Consultar órdenes de fabricación, trabajos, impresoras, mantenimiento y avance de calidad.",
   },
   {
     key: PERMISSION_PRODUCTION_MANAGE,
-    description: "Operar trabajos de producción y registrar control de calidad.",
+    description: "Operar trabajos de producción, impresoras, mantenimiento y control de calidad.",
   },
   {
     key: PERMISSION_FINISHED_INVENTORY_READ,

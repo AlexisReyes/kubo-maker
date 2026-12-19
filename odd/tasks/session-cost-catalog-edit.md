@@ -17,7 +17,7 @@ Delivery: ask-on-risk. Runner: `npm test` (shared/database/api) + `npm run verif
 - T1 — S1 — inline — done — sesión 7 días, renovación de cookie, tests y docs
 - T2 — S2,S3 — inline — done — unit_cost + calculador + listado
 - T3 — S4,S5 — inline — done — edición de categorías y productos
-- T4 — S6 — inline — pending — menú y permisos de Impresoras/Mantenimiento
+- T4 — S6 — inline — done — menú y permisos de Impresoras/Mantenimiento
 - T5 — all — inline — pending — verify, build y code-review
 
 ## Log
@@ -28,3 +28,4 @@ Delivery: ask-on-risk. Runner: `npm test` (shared/database/api) + `npm run verif
 - L4 — 2026-12-18. T1 GREEN: `security-policy.test.mjs` 8/8; `auth.test.mjs` 8/8. API `/auth/me` no mueve `expiresAt` cuando quedan 5 días. Riesgo: ítem 2 (sesión).
 - L5 — 2026-12-18. T2 RED: `unitCost` ausente en la respuesta. GREEN: `catalog.test.mjs` 2/2; `inventory-costs.test.mjs` 1/1. Riesgo: ítem 1 (migración aditiva `unit_cost`).
 - L6 — 2026-12-18. T3: PATCH de categoría y producto ya existía; tests nuevos pasaron sin cambio de API. UI de edición agregada. `catalog.test.mjs` 3/3. Typecheck web OK. Riesgo: ninguno.
+- L7 — 2026-12-18. T4 RED: Producción recibía 403 al editar impresoras. GREEN: `inventory-costs.test.mjs` 2/2, `maintenance.test.mjs` 1/1, `production-quality.test.mjs` 2/2. Riesgo: ítem 2 (permisos).

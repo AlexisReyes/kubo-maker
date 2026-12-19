@@ -544,7 +544,7 @@ test("inventory FIFO, immutable history, and reproducible cost snapshots", async
       usefulLifeHours: 1000,
       maintenanceCostPerHour: 2,
     },
-    ...(await authorized(admin.cookies)),
+    ...(await authorized(production)),
   });
   assert.equal(editedPrinter.status, 200, JSON.stringify(editedPrinter.payload));
   assert.equal(editedPrinter.payload.printer.powerKw, "2.0000");
@@ -635,4 +635,49 @@ test("inventory FIFO, immutable history, and reproducible cost snapshots", async
   const pricedAgain = await request(`/api/v1/products/${editableProduct.payload.id}`, { cookies: admin.cookies });
   assert.equal(pricedAgain.payload.salePrice, "50.00");
   assert.equal(pricedAgain.payload.suggestedPrice, "240.00");
+});
+
+test("printer listing stays available with costs.read and production can manage printers", async () => {
+  const admin = await signIn(adminEmail, adminPassword);
+  assert.equal(admin.status, 200);
+  const production = await createRoleUser(admin.cookies, "Producción", "prod-printers@kubo.test");
+  const sales = await createRoleUser(admin.cookies, "Ventas", "sales-printers@kubo.test");
+
+  const costsPermission = await prisma.permission.findUniqueOrThrow({ where: { key: "costs.read" } });
+  const costsOnlyRole = await prisma.role.create({
+    data: {
+      name: "Solo costos",
+      permissions: { create: { permissionId: costsPermission.id } },
+    },
+  });
+  const costsOnlyUser = await request("/api/v1/users", {
+    method: "POST",
+    body: {
+      name: "Solo costos",
+      email: "costs-only@kubo.test",
+      password: "role-password",
+      roleId: costsOnlyRole.id,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(costsOnlyUser.status, 201, JSON.stringify(costsOnlyUser.payload));
+  const costsOnly = await signIn("costs-only@kubo.test", "role-password");
+  assert.equal(costsOnly.status, 200);
+
+  const listed = await request("/api/v1/costs/printers", { cookies: costsOnly.cookies });
+  assert.equal(listed.status, 200, JSON.stringify(listed.payload));
+
+  const created = await request("/api/v1/costs/printers", {
+    method: "POST",
+    body: { name: "Producción 1", powerKw: 0.3 },
+    ...(await authorized(production)),
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.payload));
+
+  const salesEdit = await request(`/api/v1/costs/printers/${created.payload.id}`, {
+    method: "PATCH",
+    body: { powerKw: 0.4 },
+    ...(await authorized(sales)),
+  });
+  assert.equal(salesEdit.status, 403);
 });

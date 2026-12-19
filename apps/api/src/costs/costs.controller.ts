@@ -3,6 +3,8 @@ import {
   PERMISSION_COSTS_CALCULATE,
   PERMISSION_COSTS_MANAGE,
   PERMISSION_COSTS_READ,
+  PERMISSION_PRODUCTION_MANAGE,
+  PERMISSION_PRODUCTION_READ,
 } from "@kubo-maker/shared";
 import { parseBooleanQuery, parseIsActiveBody, parseLimit, parseOffset } from "../http/catalog-validation";
 import {
@@ -24,25 +26,25 @@ export class CostsController {
   constructor(private readonly costs: CostsService) {}
 
   @Get("printers")
-  @RequirePermission(PERMISSION_COSTS_READ)
+  @RequirePermission(PERMISSION_PRODUCTION_READ, PERMISSION_COSTS_READ)
   listPrinters(@Query("includeInactive") includeInactive?: string) {
     return this.costs.listPrinters(parseBooleanQuery(includeInactive));
   }
 
   @Post("printers")
-  @RequirePermission(PERMISSION_COSTS_MANAGE)
+  @RequirePermission(PERMISSION_PRODUCTION_MANAGE)
   createPrinter(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
     return this.costs.createPrinter(this.actor(request), parseCreatePrinter(body));
   }
 
   @Patch("printers/:id")
-  @RequirePermission(PERMISSION_COSTS_MANAGE)
+  @RequirePermission(PERMISSION_PRODUCTION_MANAGE)
   updatePrinter(@Req() request: AuthenticatedRequest, @Param("id") id: string, @Body() body: unknown) {
     return this.costs.updatePrinter(this.actor(request), parseUuid(id, "Printer"), parseUpdatePrinter(body));
   }
 
   @Patch("printers/:id/active")
-  @RequirePermission(PERMISSION_COSTS_MANAGE)
+  @RequirePermission(PERMISSION_PRODUCTION_MANAGE)
   setPrinterActive(@Req() request: AuthenticatedRequest, @Param("id") id: string, @Body() body: unknown) {
     return this.costs.setPrinterActive(this.actor(request), parseUuid(id, "Printer"), parseIsActiveBody(body).isActive);
   }

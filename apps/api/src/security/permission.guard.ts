@@ -6,22 +6,23 @@ import type { AuthenticatedRequest } from "./authenticated-request";
 
 export const REQUIRED_PERMISSION = "requiredPermission";
 
-export const RequirePermission = (permission: string) => SetMetadata(REQUIRED_PERMISSION, permission);
+export const RequirePermission = (...permissions: string[]) => SetMetadata(REQUIRED_PERMISSION, permissions);
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const permission = this.reflector.getAllAndOverride<string | undefined>(REQUIRED_PERMISSION, [
+    const required = this.reflector.getAllAndOverride<string[] | undefined>(REQUIRED_PERMISSION, [
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!permission) {
+    if (!required || required.length === 0) {
       return true;
     }
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    if (!request.user || !hasPermission(request.user.permissions, permission)) {
+    const user = request.user;
+    if (!user || !required.some((permission) => hasPermission(user.permissions, permission))) {
       throw apiError("forbidden", "forbidden", "You do not have permission to perform this action.");
     }
     return true;

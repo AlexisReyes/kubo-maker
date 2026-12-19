@@ -11,7 +11,7 @@
 | Decisión | Propuesta | Motivo |
 |---|---|---|
 | Modelo físico | El diccionario manda. Se añaden folio, cierre, eventos, `replaces_job_id` e impresora opcional. | El ER era incompleto; el roadmap pide reconciliar antes de implementar. |
-| Impresoras | El alta sigue en costos. Esta fase solo asigna a trabajos. | RF-081/082 ya entregados en fase 3. |
+| Impresoras | El alta, la edición y el mantenimiento viven en Producción. El listado también lo usa el cálculo de costos. | El menú y los permisos de impresoras pasan a `production.*`. |
 | Una orden por pedido | Un pedido `OPEN` tiene como máximo una `production_order`. | Evita duplicar el taller sin cancelación formal. |
 | Trabajos | Un trabajo `PENDING` por partida al crear la orden. Sin cantidad en el trabajo. | El diccionario no modela cantidad; la reimpresión es otro trabajo. |
 | Reimpresión | `replaces_job_id` apunta al trabajo fallido o rechazado. Misma partida y misma orden. | RF-093 y regla 7. |
@@ -34,7 +34,7 @@
 | `production.read` | sí | sí | sí |
 | `production.manage` | sí | no | sí |
 
-Quien administra también puede consultar. Los permisos anteriores no se retiran. La calidad usa `production.manage`.
+Quien administra también puede consultar. Los permisos anteriores no se retiran. La calidad y la administración de impresoras usan `production.manage`. Ventas consulta impresoras y mantenimiento con `production.read`, sin editarlas.
 
 ## Estados del trabajo
 
