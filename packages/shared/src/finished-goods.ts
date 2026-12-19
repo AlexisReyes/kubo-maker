@@ -1,13 +1,18 @@
-import { addDecimal, compareDecimal, formatDecimal, parseDecimal } from "./decimal";
+import { addDecimal, compareDecimal, formatDecimal, multiplyDecimal, parseDecimal } from "./decimal";
 import { lineReadyForDelivery, type LineProgressInput } from "./production";
+import { PRODUCT_TYPE_STANDARD, type ProductType } from "./security-policy";
 
 export const FINISHED_MOVEMENT_IN_QUALITY = "IN_QUALITY";
+export const FINISHED_MOVEMENT_IN_MANUAL = "IN_MANUAL";
 export const FINISHED_MOVEMENT_OUT_DELIVERY = "OUT_DELIVERY";
 export const FINISHED_MOVEMENT_TYPES = [
   FINISHED_MOVEMENT_IN_QUALITY,
+  FINISHED_MOVEMENT_IN_MANUAL,
   FINISHED_MOVEMENT_OUT_DELIVERY,
 ] as const;
 export type FinishedMovementType = (typeof FINISHED_MOVEMENT_TYPES)[number];
+
+const FINISHED_INBOUND_TYPES = new Set<string>([FINISHED_MOVEMENT_IN_QUALITY, FINISHED_MOVEMENT_IN_MANUAL]);
 
 export const DELIVERY_LOCAL = "LOCAL";
 export const DELIVERY_OWN_COURIER = "OWN_COURIER";
@@ -24,6 +29,8 @@ export const FINISHED_GOODS_CODES = [
   "not_deliverable",
   "finished_unavailable",
   "empty_delivery",
+  "not_stockable",
+  "cost_profile_required",
 ] as const;
 export type FinishedGoodsCode = (typeof FINISHED_GOODS_CODES)[number];
 
@@ -94,7 +101,54 @@ function positiveQuantity(quantity: string): bigint {
 
 function signedQuantity(movement: FinishedMovement): bigint {
   const quantity = positiveQuantity(movement.quantity);
-  return movement.movementType === FINISHED_MOVEMENT_IN_QUALITY ? quantity : -quantity;
+  return FINISHED_INBOUND_TYPES.has(movement.movementType) ? quantity : -quantity;
+}
+
+function integerQuantity(quantity: string): bigint {
+  const parsed = positiveQuantity(quantity);
+  if (formatDecimal(parsed, 4).endsWith(".0000") === false) {
+    throw new FinishedGoodsError("invalid_quantity", "Quantity must be a whole number.");
+  }
+  return parsed;
+}
+
+export type ManualReceiptMaterial = {
+  materialId: string;
+  weightG: string;
+};
+
+export type ManualReceiptPlan = {
+  movement: FinishedMovement;
+  consumption: Array<{ materialId: string; quantityG: string }>;
+};
+
+export function planManualReceipt(input: {
+  productType: ProductType | string;
+  productId: string;
+  variantId: string | null;
+  quantity: string;
+  profileMaterials: readonly ManualReceiptMaterial[] | null;
+}): ManualReceiptPlan {
+  if (input.productType !== PRODUCT_TYPE_STANDARD) {
+    throw new FinishedGoodsError("not_stockable", "Only standard products can enter finished inventory.");
+  }
+  const quantity = integerQuantity(input.quantity);
+  if (!input.profileMaterials || input.profileMaterials.length === 0) {
+    throw new FinishedGoodsError("cost_profile_required", "A cost profile with materials is required.");
+  }
+  return {
+    movement: {
+      productId: input.productId,
+      variantId: input.variantId,
+      orderItemId: null,
+      movementType: FINISHED_MOVEMENT_IN_MANUAL,
+      quantity: formatDecimal(quantity, 4),
+    },
+    consumption: input.profileMaterials.map((material) => ({
+      materialId: material.materialId,
+      quantityG: formatDecimal(multiplyDecimal(parseDecimal(material.weightG), quantity), 4),
+    })),
+  };
 }
 
 export function stockPositions(movements: readonly FinishedMovement[]): StockPosition[] {

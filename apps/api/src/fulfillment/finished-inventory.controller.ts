@@ -1,7 +1,10 @@
-import { Controller, Get, Query, UseGuards } from "@nestjs/common";
-import { PERMISSION_FINISHED_INVENTORY_READ } from "@kubo-maker/shared";
+import { Body, Controller, Get, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { PERMISSION_FINISHED_INVENTORY_MANAGE, PERMISSION_FINISHED_INVENTORY_READ } from "@kubo-maker/shared";
 import { parseLimit } from "../http/catalog-validation";
+import { parseFinishedReceipt } from "../http/fulfillment-validation";
+import { apiError } from "../http/api-error";
 import { parseUuid } from "../http/validation";
+import type { AuthenticatedRequest } from "../security/authenticated-request";
 import { PermissionGuard, RequirePermission } from "../security/permission.guard";
 import { SessionGuard } from "../security/session.guard";
 import { FinishedInventoryService } from "./finished-inventory.service";
@@ -29,5 +32,12 @@ export class FinishedInventoryController {
       orderItemId: orderItemId ? parseUuid(orderItemId, "Order item") : undefined,
       limit: parseLimit(limit, 50),
     });
+  }
+
+  @Post("receipts")
+  @RequirePermission(PERMISSION_FINISHED_INVENTORY_MANAGE)
+  receive(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    if (!request.user) throw apiError("unauthorized", "unauthenticated", "Sign in to continue.");
+    return this.inventory.receive(request.user, parseFinishedReceipt(body));
   }
 }

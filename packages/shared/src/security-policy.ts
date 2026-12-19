@@ -25,6 +25,7 @@ export const PERMISSION_DISCOUNTS_APPLY = "discounts.apply";
 export const PERMISSION_PRODUCTION_READ = "production.read";
 export const PERMISSION_PRODUCTION_MANAGE = "production.manage";
 export const PERMISSION_FINISHED_INVENTORY_READ = "finished_inventory.read";
+export const PERMISSION_FINISHED_INVENTORY_MANAGE = "finished_inventory.manage";
 export const PERMISSION_DELIVERIES_READ = "deliveries.read";
 export const PERMISSION_DELIVERIES_MANAGE = "deliveries.manage";
 

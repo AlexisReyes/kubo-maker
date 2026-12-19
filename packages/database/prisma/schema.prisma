@@ -704,6 +704,7 @@ model FinishedInventoryMovement {
   quantity       Decimal       @db.Decimal(14, 4)
   deliveryItemId String?       @map("delivery_item_id") @db.Uuid
   qualityCheckId String?       @map("quality_check_id") @db.Uuid
+  notes          String?
   userId         String        @map("user_id") @db.Uuid
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   product        Product?      @relation(fields: [productId], references: [id], onDelete: Restrict)
