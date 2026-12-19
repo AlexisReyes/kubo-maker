@@ -58,6 +58,17 @@ export function CategoriesAdmin({
     router.refresh();
   }
 
+  async function updateCategory(category: ManagedCategory, form: FormData) {
+    if (!canManage) return false;
+    const result = await mutate(`/api/v1/categories/${category.id}`, "PATCH", {
+      name: form.get("name"),
+      description: form.get("description") || null,
+    });
+    if (!notifyResult(result, "Categoría actualizada.")) return false;
+    router.refresh();
+    return true;
+  }
+
   return (
     <section className="grid gap-4">
       <PageHeader
@@ -109,9 +120,28 @@ export function CategoriesAdmin({
                     </TableCell>
                     {canManage ? (
                       <TableCell>
-                        <Button type="button" variant="outline" size="sm" onClick={() => void setActive(category)}>
-                          {category.isActive ? "Desactivar" : "Activar"}
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <FormDialog
+                            key={category.id}
+                            triggerLabel="Editar"
+                            title="Editar categoría"
+                            submitLabel="Guardar cambios"
+                            triggerVariant="outline"
+                            triggerSize="sm"
+                            showTriggerIcon={false}
+                            onSubmit={(form) => updateCategory(category, form)}
+                          >
+                            <Field label="Nombre">
+                              <Input name="name" required maxLength={100} defaultValue={category.name} />
+                            </Field>
+                            <Field label="Descripción">
+                              <Input name="description" maxLength={5000} defaultValue={category.description ?? ""} />
+                            </Field>
+                          </FormDialog>
+                          <Button type="button" variant="outline" size="sm" onClick={() => void setActive(category)}>
+                            {category.isActive ? "Desactivar" : "Activar"}
+                          </Button>
+                        </div>
                       </TableCell>
                     ) : null}
                   </TableRow>

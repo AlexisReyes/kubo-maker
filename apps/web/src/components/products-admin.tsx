@@ -18,11 +18,13 @@ import type { ManagedCategory } from "./categories-admin";
 export type ManagedProduct = {
   id: string;
   name: string;
+  description: string | null;
   sku: string;
   salePrice: string;
   unitCost: string | null;
   productType: string;
   isActive: boolean;
+  categoryId: string;
   category: { id: string; name: string };
 };
 
@@ -59,6 +61,20 @@ export function ProductsAdmin({
       productType: form.get("productType"),
     });
     if (!notifyResult(result, "Producto creado.")) return false;
+    router.refresh();
+    return true;
+  }
+
+  async function updateProduct(product: ManagedProduct, form: FormData) {
+    if (!canManage) return false;
+    const result = await mutate(`/api/v1/products/${product.id}`, "PATCH", {
+      name: form.get("name"),
+      description: form.get("description") || null,
+      categoryId: form.get("categoryId"),
+      salePrice: form.get("salePrice"),
+      unitCost: form.get("unitCost") || null,
+    });
+    if (!notifyResult(result, "Producto actualizado.")) return false;
     router.refresh();
     return true;
   }
@@ -135,6 +151,7 @@ export function ProductsAdmin({
                   <TableHead>Precio</TableHead>
                   <TableHead>Costo</TableHead>
                   <TableHead>Estado</TableHead>
+                  {canManage ? <TableHead>Acciones</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -152,6 +169,57 @@ export function ProductsAdmin({
                     <TableCell>
                       <StatusBadge active={product.isActive} />
                     </TableCell>
+                    {canManage ? (
+                      <TableCell>
+                        <FormDialog
+                          key={`${product.id}-${product.categoryId}-${product.salePrice}-${product.unitCost ?? ""}`}
+                          triggerLabel="Editar"
+                          title="Editar producto"
+                          submitLabel="Guardar cambios"
+                          triggerVariant="outline"
+                          triggerSize="sm"
+                          showTriggerIcon={false}
+                          onSubmit={(form) => updateProduct(product, form)}
+                        >
+                          <Field label="Nombre">
+                            <Input name="name" required maxLength={200} defaultValue={product.name} />
+                          </Field>
+                          <Field label="Descripción">
+                            <Input name="description" maxLength={5000} defaultValue={product.description ?? ""} />
+                          </Field>
+                          <Field label="Categoría">
+                            <SelectControl name="categoryId" required defaultValue={product.categoryId}>
+                              {categories
+                                .filter((category) => category.isActive || category.id === product.categoryId)
+                                .map((category) => (
+                                  <option key={category.id} value={category.id}>
+                                    {category.name}
+                                  </option>
+                                ))}
+                            </SelectControl>
+                          </Field>
+                          <Field label="Precio">
+                            <Input
+                              name="salePrice"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              required
+                              defaultValue={product.salePrice}
+                            />
+                          </Field>
+                          <Field label="Costo">
+                            <Input
+                              name="unitCost"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              defaultValue={product.unitCost ?? ""}
+                            />
+                          </Field>
+                        </FormDialog>
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>

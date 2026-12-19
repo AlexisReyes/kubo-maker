@@ -407,3 +407,87 @@ test("product unit cost can be created, updated, and cleared", async () => {
   assert.equal(cleared.status, 200, JSON.stringify(cleared.payload));
   assert.equal(cleared.payload.unitCost, null);
 });
+
+test("category and product edits enforce permissions and uniqueness", async () => {
+  const admin = await signIn(adminEmail, adminPassword);
+  assert.equal(admin.status, 200);
+  const salesCookies = await createRoleUser(admin.cookies, "Ventas", "sales-edit@kubo.test");
+
+  const figures = await request("/api/v1/categories", {
+    method: "POST",
+    body: { name: "Figuras editables", description: "Original" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(figures.status, 201, JSON.stringify(figures.payload));
+
+  const other = await request("/api/v1/categories", {
+    method: "POST",
+    body: { name: "Llaveros editables" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(other.status, 201, JSON.stringify(other.payload));
+
+  const renamed = await request(`/api/v1/categories/${figures.payload.id}`, {
+    method: "PATCH",
+    body: { name: "Figuras nuevas", description: "Descripción actualizada" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(renamed.status, 200, JSON.stringify(renamed.payload));
+  assert.equal(renamed.payload.name, "Figuras nuevas");
+  assert.equal(renamed.payload.description, "Descripción actualizada");
+
+  const duplicate = await request(`/api/v1/categories/${figures.payload.id}`, {
+    method: "PATCH",
+    body: { name: "llaveros editables" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(duplicate.status, 409);
+
+  const salesEdit = await request(`/api/v1/categories/${figures.payload.id}`, {
+    method: "PATCH",
+    body: { name: "No permitido" },
+    ...(await authorized(salesCookies)),
+  });
+  assert.equal(salesEdit.status, 403);
+
+  const product = await request("/api/v1/products", {
+    method: "POST",
+    body: {
+      categoryId: figures.payload.id,
+      name: "Figura",
+      description: "Vieja",
+      sku: "FIG-EDIT",
+      salePrice: 50,
+      unitCost: "8.00",
+      productType: "STANDARD",
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(product.status, 201, JSON.stringify(product.payload));
+
+  const edited = await request(`/api/v1/products/${product.payload.id}`, {
+    method: "PATCH",
+    body: {
+      name: "Figura editada",
+      description: "Nueva",
+      categoryId: other.payload.id,
+      salePrice: "55.00",
+      unitCost: "9.25",
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(edited.status, 200, JSON.stringify(edited.payload));
+  assert.equal(edited.payload.name, "Figura editada");
+  assert.equal(edited.payload.description, "Nueva");
+  assert.equal(edited.payload.categoryId, other.payload.id);
+  assert.equal(edited.payload.salePrice, "55.00");
+  assert.equal(edited.payload.unitCost, "9.25");
+
+  const missingCategory = await request(`/api/v1/products/${product.payload.id}`, {
+    method: "PATCH",
+    body: { categoryId: "00000000-0000-4000-8000-000000000000" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(missingCategory.status, 400);
+  assert.equal(missingCategory.payload.message, "Category does not exist.");
+});
