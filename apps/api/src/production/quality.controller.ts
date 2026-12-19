@@ -14,6 +14,7 @@ export class QualityController {
   @Post("checks")
   @RequirePermission(PERMISSION_PRODUCTION_MANAGE)
   create(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
-    return this.production.recordQuality(request.user!, parseQualityCheck(body));
+    if (!request.user) throw new Error("Authenticated user is missing.");
+    return this.production.recordQuality(request.user, parseQualityCheck(body));
   }
 }

@@ -384,7 +384,7 @@ export class QuotesService {
 
   private async assertCustomer(tx: Tx, customerId: string) {
     const customer = await tx.customer.findUnique({ where: { id: customerId } });
-    if (!customer || !customer.isActive) {
+    if (!customer?.isActive) {
       throw apiError("not_found", "not_found", "Customer does not exist.");
     }
   }
@@ -400,7 +400,7 @@ export class QuotesService {
           where: { id: item.variantId },
           include: { product: true },
         });
-        if (!variant || !variant.isActive || !variant.product.isActive) {
+        if (!variant?.isActive || !variant.product.isActive) {
           throw apiError("not_found", "not_found", "Variant does not exist.");
         }
         if (item.productId && item.productId !== variant.productId) {
@@ -410,7 +410,7 @@ export class QuotesService {
         if (!description) description = `${variant.product.name} — ${variant.name}`;
       } else if (item.productId) {
         const product = await tx.product.findUnique({ where: { id: item.productId } });
-        if (!product || !product.isActive) {
+        if (!product?.isActive) {
           throw apiError("not_found", "not_found", "Product does not exist.");
         }
         skuSnapshot = product.sku;

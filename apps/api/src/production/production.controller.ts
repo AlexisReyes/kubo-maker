@@ -32,7 +32,8 @@ export class ProductionController {
   constructor(private readonly production: ProductionService) {}
 
   private actor(request: AuthenticatedRequest) {
-    return request.user!;
+    if (!request.user) throw new Error("Authenticated user is missing.");
+    return request.user;
   }
 
   @Get("eligible-orders")

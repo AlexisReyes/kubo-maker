@@ -12,10 +12,10 @@
  * 4. Generates a consolidated AGENTS.md file
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
-import { fileURLToPath } from 'url';
-import { dirname } from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -84,7 +84,9 @@ function parseFrontmatter(content: string): { frontmatter: RuleFrontmatter | nul
         // Might be start of array
         inArray = true;
       } else {
-        (frontmatter as any)[currentKey] = value;
+        if (currentKey === 'title' || currentKey === 'impact' || currentKey === 'impactDescription') {
+          frontmatter[currentKey] = value;
+        }
       }
     } else if (inArray && line.trim().startsWith('-')) {
       arrayItems.push(line.trim().replace(/^-\s*/, ''));
@@ -111,9 +113,17 @@ function getCategoryForFile(filename: string): { name: string; section: number }
   return null;
 }
 
-function readMetadata(): any {
+interface AgentsMetadata {
+  version: string;
+  organization: string;
+  date: string;
+  abstract: string;
+  references: string[];
+}
+
+function readMetadata(): AgentsMetadata {
   const metadataPath = path.join(__dirname, '..', 'metadata.json');
-  return JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
+  return JSON.parse(fs.readFileSync(metadataPath, 'utf-8')) as AgentsMetadata;
 }
 
 function readRules(): Rule[] {
@@ -174,7 +184,7 @@ function generateTableOfContents(rulesByCategory: Map<string, Rule[]>): string {
   return toc;
 }
 
-function generateAgentsMd(rules: Rule[], metadata: any): string {
+function generateAgentsMd(rules: Rule[], metadata: AgentsMetadata): string {
   // Group rules by category
   const rulesByCategory = new Map<string, Rule[]>();
 
@@ -182,11 +192,14 @@ function generateAgentsMd(rules: Rule[], metadata: any): string {
     if (!rulesByCategory.has(rule.category)) {
       rulesByCategory.set(rule.category, []);
     }
-    rulesByCategory.get(rule.category)!.push(rule);
+    const categoryRules = rulesByCategory.get(rule.category);
+    if (categoryRules) {
+      categoryRules.push(rule);
+    }
   }
 
   // Sort rules within each category alphabetically
-  for (const [category, categoryRules] of rulesByCategory) {
+  for (const categoryRules of rulesByCategory.values()) {
     categoryRules.sort((a, b) => a.filename.localeCompare(b.filename));
   }
 
