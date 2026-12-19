@@ -16,6 +16,13 @@ export type CreateDeliveryInput = {
   items: DeliveryItemInput[];
 };
 
+export type FinishedReceiptInput = {
+  productId: string;
+  variantId: string | null;
+  quantity: string;
+  notes: string | null;
+};
+
 export function parseCreateDelivery(body: unknown): CreateDeliveryInput {
   if (!isRecord(body)) throw apiError("bad_request", "validation", "Delivery data is invalid.");
   if (body.deliveryType !== DELIVERY_LOCAL && body.deliveryType !== DELIVERY_OWN_COURIER) {
@@ -44,5 +51,19 @@ export function parseCreateDelivery(body: unknown): CreateDeliveryInput {
     deliveryType: body.deliveryType,
     notes: parseOptionalString(body.notes, "Notes", 2000) ?? null,
     items,
+  };
+}
+
+export function parseFinishedReceipt(body: unknown): FinishedReceiptInput {
+  if (!isRecord(body)) throw apiError("bad_request", "validation", "Receipt data is invalid.");
+  const quantity = parseScaledDecimal(body.quantity, "Quantity", 4, { integerDigits: 10 });
+  if (!quantity.endsWith(".0000")) {
+    throw apiError("bad_request", "validation", "Quantity must be a whole number.");
+  }
+  return {
+    productId: parseUuid(body.productId, "Product"),
+    variantId: body.variantId === undefined || body.variantId === null ? null : parseUuid(body.variantId, "Variant"),
+    quantity,
+    notes: parseOptionalString(body.notes, "Notes", 2000) ?? null,
   };
 }

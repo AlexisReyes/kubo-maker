@@ -664,14 +664,15 @@ Resuelto en la fase 6. La existencia se calcula con los movimientos. `order_item
 | product_id | UUID | FK products, NULL |
 | variant_id | UUID | FK product_variants, NULL |
 | order_item_id | UUID | FK order_items, NULL |
-| movement_type | VARCHAR(30) | NOT NULL. `IN_QUALITY` o `OUT_DELIVERY` |
+| movement_type | VARCHAR(30) | NOT NULL. `IN_QUALITY`, `IN_MANUAL` o `OUT_DELIVERY` |
 | quantity | NUMERIC(14,4) | NOT NULL, mayor que cero |
 | delivery_item_id | UUID | FK delivery_items, NULL |
 | quality_check_id | UUID | FK quality_checks, NULL |
+| notes | TEXT | NULL |
 | user_id | UUID | FK users |
 | created_at | TIMESTAMPTZ | NOT NULL |
 
-Hay un único `IN_QUALITY` por `order_item_id`. Un movimiento libre exige `product_id`. La cantidad disponible de una partida es su apartado más la existencia libre de su producto y variante.
+Hay un único `IN_QUALITY` por `order_item_id`. Un movimiento libre exige `product_id`. `IN_MANUAL` es existencia libre de un producto Propio. La cantidad disponible de una partida es su apartado más la existencia libre de su producto y variante.
 
 ---
 

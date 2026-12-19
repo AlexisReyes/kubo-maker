@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  FINISHED_MOVEMENT_IN_MANUAL,
   FINISHED_MOVEMENT_IN_QUALITY,
   FINISHED_MOVEMENT_OUT_DELIVERY,
   FinishedGoodsError,
   JOB_STATUS_FINISHED,
   JOB_STATUS_IN_PRODUCTION,
+  PRODUCT_TYPE_CUSTOM,
+  PRODUCT_TYPE_STANDARD,
   QUALITY_APPROVED,
   QUALITY_REJECTED,
   lineIsDeliverable,
   planDelivery,
+  planManualReceipt,
   planQualityReceipt,
   stockPositions,
 } from "../dist/index.js";
@@ -233,3 +237,90 @@ test("delivery cannot exceed the remaining order or ship a custom line from free
     (error) => error instanceof FinishedGoodsError && error.code === "not_deliverable",
   );
 });
+
+test("a manual receipt adds free stock and consumes profile grams times quantity", () => {
+  const planned = planManualReceipt({
+    productType: PRODUCT_TYPE_STANDARD,
+    productId: "product-1",
+    variantId: null,
+    quantity: "3",
+    profileMaterials: [
+      { materialId: "mat-1", weightG: "12.5000" },
+      { materialId: "mat-2", weightG: "2.0000" },
+    ],
+  });
+  assert.equal(planned.movement.movementType, FINISHED_MOVEMENT_IN_MANUAL);
+  assert.equal(planned.movement.orderItemId, null);
+  assert.equal(planned.movement.quantity, "3.0000");
+  assert.deepEqual(planned.consumption, [
+    { materialId: "mat-1", quantityG: "37.5000" },
+    { materialId: "mat-2", quantityG: "6.0000" },
+  ]);
+
+  const positions = stockPositions([
+    {
+      productId: "product-1",
+      variantId: null,
+      orderItemId: null,
+      movementType: FINISHED_MOVEMENT_IN_MANUAL,
+      quantity: "3.0000",
+    },
+    {
+      productId: "product-1",
+      variantId: null,
+      orderItemId: null,
+      movementType: FINISHED_MOVEMENT_OUT_DELIVERY,
+      quantity: "1.0000",
+    },
+  ]);
+  assert.equal(positions.length, 1);
+  assert.equal(positions[0].onHand, "2.0000");
+});
+
+test("a manual receipt rejects custom products, missing profiles, and non-integer quantities", () => {
+  assert.throws(
+    () =>
+      planManualReceipt({
+        productType: PRODUCT_TYPE_CUSTOM,
+        productId: "product-1",
+        variantId: null,
+        quantity: "1",
+        profileMaterials: [{ materialId: "mat-1", weightG: "10.0000" }],
+      }),
+    (error) => error instanceof FinishedGoodsError && error.code === "not_stockable",
+  );
+  assert.throws(
+    () =>
+      planManualReceipt({
+        productType: PRODUCT_TYPE_STANDARD,
+        productId: "product-1",
+        variantId: null,
+        quantity: "1",
+        profileMaterials: null,
+      }),
+    (error) => error instanceof FinishedGoodsError && error.code === "cost_profile_required",
+  );
+  assert.throws(
+    () =>
+      planManualReceipt({
+        productType: PRODUCT_TYPE_STANDARD,
+        productId: "product-1",
+        variantId: null,
+        quantity: "1.5",
+        profileMaterials: [{ materialId: "mat-1", weightG: "10.0000" }],
+      }),
+    (error) => error instanceof FinishedGoodsError && error.code === "invalid_quantity",
+  );
+  assert.throws(
+    () =>
+      planManualReceipt({
+        productType: PRODUCT_TYPE_STANDARD,
+        productId: "product-1",
+        variantId: null,
+        quantity: "0",
+        profileMaterials: [{ materialId: "mat-1", weightG: "10.0000" }],
+      }),
+    (error) => error instanceof FinishedGoodsError && error.code === "invalid_quantity",
+  );
+});
+

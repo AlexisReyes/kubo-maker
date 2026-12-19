@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Field, SelectControl } from "@/components/field";
+import { FinishedReceiptDialog } from "@/components/finished-receipt-dialog";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -26,16 +27,26 @@ export type ManagedProduct = {
   isActive: boolean;
   categoryId: string;
   category: { id: string; name: string };
+  variants?: Array<{ id: string; name: string; sku: string; isActive: boolean }>;
 };
+
+function freeStockLabel(product: ManagedProduct, stockByProductId: Record<string, string> | null): string {
+  if (product.productType !== "STANDARD" || stockByProductId === null) return "—";
+  return stockByProductId[product.id] ?? "0.0000";
+}
 
 export function ProductsAdmin({
   products,
   categories,
   canManage,
+  canReceive,
+  stockByProductId,
 }: {
   products: ManagedProduct[];
   categories: ManagedCategory[];
   canManage: boolean;
+  canReceive: boolean;
+  stockByProductId: Record<string, string> | null;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -150,8 +161,9 @@ export function ProductsAdmin({
                   <TableHead>Categoría</TableHead>
                   <TableHead>Precio</TableHead>
                   <TableHead>Costo</TableHead>
+                  <TableHead>Existencia</TableHead>
                   <TableHead>Estado</TableHead>
-                  {canManage ? <TableHead>Acciones</TableHead> : null}
+                  {canManage || canReceive ? <TableHead>Acciones</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -166,11 +178,22 @@ export function ProductsAdmin({
                     <TableCell>{product.category.name}</TableCell>
                     <TableCell>${product.salePrice}</TableCell>
                     <TableCell>{product.unitCost ? `$${product.unitCost}` : "—"}</TableCell>
+                    <TableCell>{freeStockLabel(product, stockByProductId)}</TableCell>
                     <TableCell>
                       <StatusBadge active={product.isActive} />
                     </TableCell>
-                    {canManage ? (
-                      <TableCell>
+                    {canManage || canReceive ? (
+                      <TableCell className="flex flex-wrap gap-2">
+                        {canReceive && product.productType === "STANDARD" && product.isActive ? (
+                          <FinishedReceiptDialog
+                            products={[product]}
+                            product={product}
+                            triggerVariant="outline"
+                            triggerSize="sm"
+                            showTriggerIcon={false}
+                          />
+                        ) : null}
+                        {canManage ? (
                         <FormDialog
                           key={`${product.id}-${product.categoryId}-${product.salePrice}-${product.unitCost ?? ""}`}
                           triggerLabel="Editar"
@@ -218,6 +241,7 @@ export function ProductsAdmin({
                             />
                           </Field>
                         </FormDialog>
+                        ) : null}
                       </TableCell>
                     ) : null}
                   </TableRow>

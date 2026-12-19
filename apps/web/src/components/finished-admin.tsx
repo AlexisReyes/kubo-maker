@@ -1,4 +1,5 @@
 import { EmptyState } from "@/components/empty-state";
+import { FinishedReceiptDialog, type ReceiptProduct } from "@/components/finished-receipt-dialog";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,21 +29,28 @@ function scopeLabel(scope: FinishedPosition["scope"]): string {
 }
 
 function movementLabel(movementType: string): string {
-  return movementType === "IN_QUALITY" ? "Entrada" : "Salida";
+  if (movementType === "IN_QUALITY") return "Entrada (calidad)";
+  if (movementType === "IN_MANUAL") return "Entrada (inventario)";
+  return "Salida";
 }
 
 export function FinishedAdmin({
   positions,
   movements,
+  products,
+  canReceive,
 }: {
   positions: FinishedPosition[];
   movements: FinishedMovement[];
+  products: ReceiptProduct[];
+  canReceive: boolean;
 }) {
   return (
     <section className="grid gap-4">
       <PageHeader
         title="Terminados"
         description="Existencia apartada para cada partida y existencia libre del catálogo."
+        actions={canReceive ? <FinishedReceiptDialog products={products} /> : null}
       />
       {positions.length === 0 ? (
         <EmptyState message="Todavía no hay productos terminados." />
