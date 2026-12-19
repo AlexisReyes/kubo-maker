@@ -1,4 +1,10 @@
-import { MARGIN_SCOPES, ROUNDING_MODES, type MarginScope, type RoundingMode } from "@kubo-maker/shared";
+import {
+  MATERIAL_TYPES,
+  MARGIN_SCOPES,
+  ROUNDING_MODES,
+  type MarginScope,
+  type RoundingMode,
+} from "@kubo-maker/shared";
 import { businessDayBounds } from "../commerce/business-time";
 import { apiError } from "./api-error";
 import { parseOptionalString, parseRequiredString } from "./catalog-validation";
@@ -47,7 +53,7 @@ export function parseCreateMaterial(body: unknown): MaterialInput {
   if (!isRecord(body)) throw apiError("bad_request", "validation", "Material data is invalid.");
   return {
     name: parseRequiredString(body.name, "Material name", 150),
-    materialType: parseRequiredString(body.materialType, "Material type", 50),
+    materialType: parseMaterialType(body.materialType),
     brand: parseOptionalString(body.brand, "Brand", 100) ?? null,
     color: parseOptionalString(body.color, "Color", 100) ?? null,
     wastePercentage: parseOptionalPercentage(body.wastePercentage, "Waste percentage"),
@@ -58,7 +64,7 @@ export function parseUpdateMaterial(body: unknown): MaterialChanges {
   if (!isRecord(body)) throw apiError("bad_request", "validation", "Material data is invalid.");
   const changes: MaterialChanges = {};
   if ("name" in body) changes.name = parseRequiredString(body.name, "Material name", 150);
-  if ("materialType" in body) changes.materialType = parseRequiredString(body.materialType, "Material type", 50);
+  if ("materialType" in body) changes.materialType = parseMaterialType(body.materialType);
   if ("brand" in body) changes.brand = parseOptionalString(body.brand, "Brand", 100) ?? null;
   if ("color" in body) changes.color = parseOptionalString(body.color, "Color", 100) ?? null;
   if ("wastePercentage" in body) {
@@ -307,6 +313,14 @@ function parseAdditions(value: unknown): CalculationAddition[] {
       amount: parseScaledDecimal(item.amount, "Amount", 2, { allowZero: true, integerDigits: 12 }),
     };
   });
+}
+
+function parseMaterialType(value: unknown): string {
+  const materialType = parseRequiredString(value, "Material type", 50);
+  if (!(MATERIAL_TYPES as readonly string[]).includes(materialType)) {
+    throw apiError("bad_request", "validation", "Material type is invalid.");
+  }
+  return materialType;
 }
 
 function parseOptionalPercentage(value: unknown, label: string): string | null {

@@ -26,7 +26,7 @@ export default function RootLayout({
         <ThemeProvider>
           <RegisterServiceWorker />
           {children}
-          <Toaster richColors position="top-right" closeButton />
+          <Toaster richColors position="bottom-right" closeButton />
         </ThemeProvider>
       </body>
     </html>

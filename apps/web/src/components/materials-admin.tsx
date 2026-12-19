@@ -1,10 +1,12 @@
 "use client";
 
+import { DEFAULT_MATERIAL_TYPE, MATERIAL_TYPES } from "@kubo-maker/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { BrandTaggingSelect } from "@/components/brand-tagging-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field } from "@/components/field";
+import { Field, SelectControl } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -43,6 +45,17 @@ export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRo
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<MaterialSortKey>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+
+  const brands = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const material of materials) {
+      const brand = material.brand?.trim();
+      if (!brand) continue;
+      const key = brand.toLowerCase();
+      if (!seen.has(key)) seen.set(key, brand);
+    }
+    return [...seen.values()].sort((left, right) => left.localeCompare(right, "es"));
+  }, [materials]);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -101,11 +114,17 @@ export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRo
               <Field label="Nombre">
                 <Input name="name" required maxLength={150} />
               </Field>
-              <Field label="Tipo">
-                <Input name="materialType" required maxLength={50} placeholder="PLA" />
+              <Field label="Tipo" htmlFor="material-type">
+                <SelectControl id="material-type" name="materialType" required defaultValue={DEFAULT_MATERIAL_TYPE}>
+                  {MATERIAL_TYPES.map((materialType) => (
+                    <option key={materialType} value={materialType}>
+                      {materialType}
+                    </option>
+                  ))}
+                </SelectControl>
               </Field>
-              <Field label="Marca">
-                <Input name="brand" maxLength={100} />
+              <Field label="Marca" htmlFor="material-brand">
+                <BrandTaggingSelect brands={brands} />
               </Field>
               <Field label="Color">
                 <Input name="color" maxLength={100} />

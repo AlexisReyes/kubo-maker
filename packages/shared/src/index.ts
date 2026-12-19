@@ -276,3 +276,11 @@ export {
 } from "./expenses";
 
 export type { DashboardMoneyPoint, DashboardRangeDays, OperatingExpenseCategory } from "./expenses";
+
+export {
+  DEFAULT_MATERIAL_TYPE,
+  MATERIAL_TYPES,
+  isMaterialType,
+} from "./materials";
+
+export type { MaterialType } from "./materials";

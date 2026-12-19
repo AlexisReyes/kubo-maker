@@ -7,11 +7,32 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { useEffect, useRef } from "react";
+import { Toaster as Sonner, toast, useSonner, type ToasterProps } from "sonner";
 import { useTheme } from "@/components/theme-provider";
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
   const { resolvedTheme } = useTheme();
+  const { toasts } = useSonner();
+  const toastsRef = useRef(toasts);
+  toastsRef.current = toasts;
+
+  useEffect(() => {
+    function dismissClickedToast(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("[data-close-button], [data-button], [data-cancel]")) return;
+      const toastNode = target.closest("[data-sonner-toast]");
+      if (!(toastNode instanceof HTMLElement)) return;
+      const index = Number(toastNode.dataset.index);
+      const current = toastsRef.current[index];
+      if (!current) return;
+      toast.dismiss(current.id);
+    }
+
+    document.addEventListener("click", dismissClickedToast);
+    return () => document.removeEventListener("click", dismissClickedToast);
+  }, []);
 
   return (
     <Sonner
@@ -32,6 +53,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
+      toastOptions={{
+        ...toastOptions,
+        className: ["cursor-pointer", toastOptions?.className].filter(Boolean).join(" "),
+      }}
       {...props}
     />
   );

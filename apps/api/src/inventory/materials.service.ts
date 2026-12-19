@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { MOVEMENT_PURCHASE } from "@kubo-maker/shared";
+import type { Prisma } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import { CostsService } from "../costs/costs.service";
 import { apiError } from "../http/api-error";
@@ -49,7 +50,9 @@ export class MaterialsService {
 
   async create(actor: AuthenticatedUser, input: MaterialInput): Promise<MaterialView> {
     return this.prisma.client.$transaction(async (tx) => {
-      const material = await tx.material.create({ data: input });
+      const material = await tx.material.create({
+        data: { ...input, brand: await resolveStoredBrand(tx, input.brand) },
+      });
       const view = presentMaterial(material, []);
       await this.audit.record(tx, {
         userId: actor.id,
@@ -68,7 +71,14 @@ export class MaterialsService {
         await lockMaterialRows(tx, await stockMaterialIds(tx, materialId));
         const existing = await tx.material.findUnique({ where: { id: materialId }, include: { lots: true } });
         if (!existing) throw apiError("not_found", "not_found", "Material does not exist.");
-        const material = await tx.material.update({ where: { id: materialId }, data: changes, include: { lots: true } });
+        const material = await tx.material.update({
+          where: { id: materialId },
+          data: {
+            ...changes,
+            ...(changes.brand !== undefined ? { brand: await resolveStoredBrand(tx, changes.brand) } : {}),
+          },
+          include: { lots: true },
+        });
         const view = presentMaterial(material, material.lots);
         await this.audit.record(tx, {
           userId: actor.id,
@@ -149,4 +159,14 @@ export class MaterialsService {
       }, transactionOptions),
     );
   }
+}
+
+async function resolveStoredBrand(tx: Prisma.TransactionClient, brand: string | null): Promise<string | null> {
+  if (brand === null) return null;
+  const existing = await tx.material.findFirst({
+    where: { brand: { equals: brand, mode: "insensitive" } },
+    orderBy: { createdAt: "asc" },
+    select: { brand: true },
+  });
+  return existing?.brand ?? brand;
 }
