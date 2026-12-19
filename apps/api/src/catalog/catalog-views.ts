@@ -43,6 +43,7 @@ export type PublicProduct = {
   characteristics: string | null;
   sku: string;
   salePrice: string;
+  unitCost: string | null;
   suggestedPrice: string | null;
   productType: string;
   isActive: boolean;
@@ -116,6 +117,7 @@ export function presentProduct(
     characteristics: product.characteristics,
     sku: product.sku,
     salePrice: money(product.salePrice),
+    unitCost: product.unitCost === null ? null : money(product.unitCost),
     suggestedPrice: product.suggestedPrice === null ? null : money(product.suggestedPrice),
     productType: product.productType,
     isActive: product.isActive,

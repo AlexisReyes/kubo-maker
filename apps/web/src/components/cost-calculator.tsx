@@ -62,6 +62,7 @@ export function CostCalculator({
   const [variantId, setVariantId] = useState("");
   const [priceDialogOpen, setPriceDialogOpen] = useState(false);
   const [editablePrice, setEditablePrice] = useState("");
+  const [editableCost, setEditableCost] = useState("");
   const [pricePending, setPricePending] = useState(false);
   const rowKey = useRef(1);
   const [materialRows, setMaterialRows] = useState([{ key: "material-0", materialId: materials[0]?.id ?? "", weightG: "" }]);
@@ -100,9 +101,12 @@ export function CostCalculator({
     });
   }
 
+  const updatesUnitCost = Boolean(result?.productId) && !result?.variantId;
+
   function openPriceDialog() {
     if (!result) return;
     setEditablePrice(result.calculation.suggestedPrice);
+    setEditableCost(result.calculation.totalCost);
     setPriceDialogOpen(true);
   }
 
@@ -113,13 +117,24 @@ export function CostCalculator({
       toast.error("El precio debe ser un número mayor o igual a 0 con hasta 2 decimales.");
       return;
     }
+    const nextCost = editableCost.trim();
+    if (updatesUnitCost && nextCost !== "" && !MONEY_PATTERN.test(nextCost)) {
+      toast.error("El costo debe ser un número mayor o igual a 0 con hasta 2 decimales.");
+      return;
+    }
     setPricePending(true);
     const endpoint = result.variantId
       ? `/api/v1/products/${result.productId}/variants/${result.variantId}`
       : `/api/v1/products/${result.productId}`;
-    const response = await mutate(endpoint, "PATCH", { salePrice: nextPrice });
+    const response = await mutate(
+      endpoint,
+      "PATCH",
+      updatesUnitCost ? { salePrice: nextPrice, unitCost: nextCost === "" ? null : nextCost } : { salePrice: nextPrice },
+    );
     setPricePending(false);
-    if (!notifyResult(response, "Precio de venta actualizado.")) return;
+    if (!notifyResult(response, updatesUnitCost ? "Precio y costo actualizados." : "Precio de venta actualizado.")) {
+      return;
+    }
     setResult({ ...result, salePrice: nextPrice });
     setPriceDialogOpen(false);
   }
@@ -128,7 +143,7 @@ export function CostCalculator({
     <section className="grid gap-4">
       <PageHeader
         title="Calcular precio"
-        description="El cálculo usa el FIFO y la tarifa vigente. El precio sugerido se guarda en el perfil; el precio de venta solo cambia si confirmas Actualizar precio de venta."
+        description="El cálculo usa el FIFO y la tarifa vigente. El precio sugerido se guarda en el perfil; el precio de venta y el costo unitario solo cambian si confirmas la actualización."
       />
 
       <Card>
@@ -322,7 +337,7 @@ export function CostCalculator({
             {canApplyPrice ? (
               <div>
                 <Button type="button" onClick={openPriceDialog}>
-                  Actualizar precio de venta
+                  {result.variantId ? "Actualizar precio de venta" : "Actualizar precio y costo"}
                 </Button>
               </div>
             ) : null}
@@ -333,9 +348,11 @@ export function CostCalculator({
       <Dialog open={priceDialogOpen} onOpenChange={setPriceDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Actualizar precio de venta</DialogTitle>
+            <DialogTitle>{updatesUnitCost ? "Actualizar precio y costo" : "Actualizar precio de venta"}</DialogTitle>
             <DialogDescription>
-              El nuevo precio aplica a partir de hoy. No modifica cotizaciones ni pedidos ya creados.
+              {updatesUnitCost
+                ? "El nuevo precio y el costo unitario aplican al producto a partir de hoy. No modifican cotizaciones ni pedidos ya creados."
+                : "El nuevo precio aplica a partir de hoy. No modifica cotizaciones ni pedidos ya creados."}
             </DialogDescription>
           </DialogHeader>
           <Field label="Nuevo precio de venta">
@@ -347,6 +364,17 @@ export function CostCalculator({
               onChange={(event) => setEditablePrice(event.target.value)}
             />
           </Field>
+          {updatesUnitCost ? (
+            <Field label="Nuevo costo unitario">
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={editableCost}
+                onChange={(event) => setEditableCost(event.target.value)}
+              />
+            </Field>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setPriceDialogOpen(false)} disabled={pricePending}>
               Cancelar

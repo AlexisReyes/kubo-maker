@@ -148,6 +148,7 @@ erDiagram
         string sku
         text characteristics
         decimal sale_price
+        decimal unit_cost
         string product_type
         boolean is_active
     }

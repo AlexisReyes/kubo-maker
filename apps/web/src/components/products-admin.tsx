@@ -20,6 +20,7 @@ export type ManagedProduct = {
   name: string;
   sku: string;
   salePrice: string;
+  unitCost: string | null;
   productType: string;
   isActive: boolean;
   category: { id: string; name: string };
@@ -54,6 +55,7 @@ export function ProductsAdmin({
       characteristics: form.get("characteristics") || null,
       sku: form.get("sku"),
       salePrice: form.get("salePrice"),
+      unitCost: form.get("unitCost") || null,
       productType: form.get("productType"),
     });
     if (!notifyResult(result, "Producto creado.")) return false;
@@ -81,6 +83,9 @@ export function ProductsAdmin({
               </Field>
               <Field label="Precio">
                 <Input name="salePrice" type="number" min="0" step="0.01" required />
+              </Field>
+              <Field label="Costo">
+                <Input name="unitCost" type="number" min="0" step="0.01" />
               </Field>
               <Field label="Tipo">
                 <SelectControl name="productType" defaultValue="STANDARD">
@@ -128,6 +133,7 @@ export function ProductsAdmin({
                   <TableHead>SKU</TableHead>
                   <TableHead>Categoría</TableHead>
                   <TableHead>Precio</TableHead>
+                  <TableHead>Costo</TableHead>
                   <TableHead>Estado</TableHead>
                 </TableRow>
               </TableHeader>
@@ -142,6 +148,7 @@ export function ProductsAdmin({
                     <TableCell>{product.sku}</TableCell>
                     <TableCell>{product.category.name}</TableCell>
                     <TableCell>${product.salePrice}</TableCell>
+                    <TableCell>{product.unitCost ? `$${product.unitCost}` : "—"}</TableCell>
                     <TableCell>
                       <StatusBadge active={product.isActive} />
                     </TableCell>

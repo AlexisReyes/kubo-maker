@@ -189,6 +189,7 @@ test("catalog and customers flows enforce permissions, SKU rules, images, and em
   });
   assert.equal(product.status, 201, JSON.stringify(product.payload));
   assert.equal(product.payload.salePrice, "120.00");
+  assert.equal(product.payload.unitCost, null);
 
   const variant = await request(`/api/v1/products/${product.payload.id}/variants`, {
     method: "POST",
@@ -361,4 +362,48 @@ test("catalog and customers flows enforce permissions, SKU rules, images, and em
     path.join(storageDir, "products", product.payload.id, `${uploadPayload.id}.png`),
   );
   assert.deepEqual(storedFiles, PNG_1X1);
+});
+
+test("product unit cost can be created, updated, and cleared", async () => {
+  const admin = await signIn(adminEmail, adminPassword);
+  assert.equal(admin.status, 200);
+
+  const category = await request("/api/v1/categories", {
+    method: "POST",
+    body: { name: "Costos", description: "Costo unitario" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(category.status, 201, JSON.stringify(category.payload));
+
+  const created = await request("/api/v1/products", {
+    method: "POST",
+    body: {
+      categoryId: category.payload.id,
+      name: "Soporte",
+      sku: "SOP-001",
+      salePrice: 80,
+      unitCost: "10.00",
+      productType: "STANDARD",
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.payload));
+  assert.equal(created.payload.unitCost, "10.00");
+
+  const updated = await request(`/api/v1/products/${created.payload.id}`, {
+    method: "PATCH",
+    body: { salePrice: "90.00", unitCost: "12.50" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(updated.status, 200, JSON.stringify(updated.payload));
+  assert.equal(updated.payload.salePrice, "90.00");
+  assert.equal(updated.payload.unitCost, "12.50");
+
+  const cleared = await request(`/api/v1/products/${created.payload.id}`, {
+    method: "PATCH",
+    body: { unitCost: null },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(cleared.status, 200, JSON.stringify(cleared.payload));
+  assert.equal(cleared.payload.unitCost, null);
 });

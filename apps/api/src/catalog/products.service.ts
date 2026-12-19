@@ -95,6 +95,7 @@ export class ProductsService {
       characteristics: string | null;
       sku: string;
       salePrice: string;
+      unitCost: string | null;
       productType: ProductType;
     },
   ): Promise<PublicProduct> {
@@ -109,6 +110,7 @@ export class ProductsService {
           characteristics: input.characteristics,
           sku: input.sku,
           salePrice: input.salePrice,
+          unitCost: input.unitCost,
           productType: input.productType,
         },
         include: productInclude,
@@ -135,6 +137,7 @@ export class ProductsService {
       characteristics?: string | null;
       sku?: string;
       salePrice?: string;
+      unitCost?: string | null;
       productType?: ProductType;
     },
   ): Promise<PublicProduct> {
@@ -161,6 +164,7 @@ export class ProductsService {
           characteristics: changes.characteristics,
           sku: changes.sku,
           salePrice: changes.salePrice,
+          unitCost: changes.unitCost,
           productType: changes.productType,
         },
         include: productInclude,

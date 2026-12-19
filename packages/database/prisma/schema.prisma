@@ -154,6 +154,7 @@ model Product {
   characteristics  String?
   sku              String           @unique @db.VarChar(100)
   salePrice        Decimal          @map("sale_price") @db.Decimal(14, 2)
+  unitCost         Decimal?         @map("unit_cost") @db.Decimal(14, 2)
   suggestedPrice   Decimal?         @map("suggested_price") @db.Decimal(14, 2)
   productType      String           @map("product_type") @db.VarChar(30)
   isActive         Boolean          @default(true) @map("is_active")

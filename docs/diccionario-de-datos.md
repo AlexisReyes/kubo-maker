@@ -186,13 +186,14 @@ El nombre es único sin distinguir mayúsculas (índice único sobre `lower(name
 | characteristics | TEXT | NULL |
 | sku | VARCHAR(100) | UNIQUE, NOT NULL |
 | sale_price | NUMERIC(14,2) | NOT NULL, >= 0 |
+| unit_cost | NUMERIC(14,2) | NULL, >= 0 |
 | suggested_price | NUMERIC(14,2) | NULL, >= 0 |
 | product_type | VARCHAR(30) | NOT NULL |
 | is_active | BOOLEAN | DEFAULT TRUE |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
-`product_type`: STANDARD o CUSTOM. `characteristics` cubre RF-015. `suggested_price` lo escribe solo el cálculo de costos; no sustituye a `sale_price`.
+`product_type`: STANDARD o CUSTOM. `characteristics` cubre RF-015. `unit_cost` es el costo unitario del producto; puede asignarse a mano o desde el cálculo de precios. `suggested_price` lo escribe solo el cálculo de costos; no sustituye a `sale_price`.
 
 ### Tabla: product_variants
 

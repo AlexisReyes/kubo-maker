@@ -133,6 +133,7 @@ export function parseCreateProduct(body: unknown): {
   characteristics: string | null;
   sku: string;
   salePrice: string;
+  unitCost: string | null;
   productType: ProductType;
 } {
   if (!isRecord(body)) {
@@ -145,6 +146,7 @@ export function parseCreateProduct(body: unknown): {
     characteristics: parseOptionalString(body.characteristics, "Characteristics", 5000) ?? null,
     sku: parseSku(body.sku),
     salePrice: parseMoney(body.salePrice, "Sale price"),
+    unitCost: parseOptionalMoney(body.unitCost, "Unit cost") ?? null,
     productType: parseProductType(body.productType),
   };
 }
@@ -156,6 +158,7 @@ export function parseUpdateProduct(body: unknown): {
   characteristics?: string | null;
   sku?: string;
   salePrice?: string;
+  unitCost?: string | null;
   productType?: ProductType;
 } {
   if (!isRecord(body)) {
@@ -168,6 +171,7 @@ export function parseUpdateProduct(body: unknown): {
     characteristics?: string | null;
     sku?: string;
     salePrice?: string;
+    unitCost?: string | null;
     productType?: ProductType;
   } = {};
   if ("categoryId" in body) changes.categoryId = parseUuid(body.categoryId, "Category");
@@ -181,6 +185,7 @@ export function parseUpdateProduct(body: unknown): {
   }
   if ("sku" in body) changes.sku = parseSku(body.sku);
   if ("salePrice" in body) changes.salePrice = parseMoney(body.salePrice, "Sale price");
+  if ("unitCost" in body) changes.unitCost = parseOptionalMoney(body.unitCost, "Unit cost") ?? null;
   if ("productType" in body) changes.productType = parseProductType(body.productType);
   if (Object.keys(changes).length === 0) {
     throw apiError("bad_request", "validation", "No changes were provided.");
