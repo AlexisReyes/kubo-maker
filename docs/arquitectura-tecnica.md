@@ -197,7 +197,7 @@ Para el MVP recomiendo:
 - Protección contra CSRF cuando corresponda.
 - Control de permisos mediante Guards de NestJS.
 - Bloqueo después de cinco intentos fallidos durante 15 minutos.
-- Cierre de sesión por 30 minutos de inactividad.
+- Cierre de sesión por 7 días de inactividad.
 
 Los permisos no deben depender únicamente de ocultar botones en el frontend. El backend debe verificar cada operación.
 

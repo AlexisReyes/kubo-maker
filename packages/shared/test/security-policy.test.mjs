@@ -60,9 +60,9 @@ test("five failed logins lock the account for 15 minutes and success resets the 
   assert.equal(cleared.lockedUntil, null);
 });
 
-test("a session expires at 30 minutes of inactivity", () => {
+test("a session expires at 7 days of inactivity", () => {
   const lastActivity = new Date("2026-06-01T12:00:00.000Z");
-  assert.equal(SESSION_IDLE_MS, 30 * 60 * 1000);
+  assert.equal(SESSION_IDLE_MS, 7 * 24 * 60 * 60 * 1000);
   assert.equal(isSessionIdle(lastActivity, new Date(lastActivity.getTime() + SESSION_IDLE_MS - 1)), false);
   assert.equal(isSessionIdle(lastActivity, new Date(lastActivity.getTime() + SESSION_IDLE_MS)), true);
 });

@@ -21,6 +21,7 @@ export class AuthService {
     const auth = getAuth();
     const session = await auth.api.getSession({
       headers: fromNodeHeaders({ cookie: cookieHeader ?? "" }),
+      query: { disableRefresh: true },
     });
     if (!session?.user?.id || !session.session?.id) {
       throw apiError("unauthorized", "unauthenticated", "Authentication is required.");

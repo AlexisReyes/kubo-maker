@@ -1,7 +1,8 @@
 export const PASSWORD_MIN_LENGTH = 10;
 export const LOCKOUT_THRESHOLD = 5;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
-export const SESSION_IDLE_MS = 30 * 60 * 1000;
+export const SESSION_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
+export const SESSION_REFRESH_MS = 24 * 60 * 60 * 1000;
 export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 export const PERMISSION_USERS_MANAGE = "users.manage";

@@ -19,7 +19,7 @@ La primera entrega establece una base ejecutable para construir el resto del MVP
 - Monorepo y servicios locales según la arquitectura propuesta: web, API, paquetes compartidos, base de datos y Docker Compose.
 - PostgreSQL, Prisma, migraciones y datos iniciales para los roles Administrador, Ventas y Producción.
 - Inicio de sesión, administración de usuarios, roles y autorización por permisos.
-- Bloqueo tras cinco intentos fallidos durante 15 minutos, expiración por 30 minutos de inactividad y longitud mínima de contraseña de 10 caracteres.
+- Bloqueo tras cinco intentos fallidos durante 15 minutos, expiración por 7 días de inactividad y longitud mínima de contraseña de 10 caracteres.
 - Flujo de recuperación de contraseña probado localmente con un adaptador simulado. La integración y el envío real requieren seleccionar un proveedor y autorización explícita; RF-008 no se considera completamente entregado hasta entonces.
 - Registro de auditoría para operaciones relevantes.
 - Shell web responsive e instalable como PWA.

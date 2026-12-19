@@ -128,7 +128,7 @@ Las credenciales email/contraseña usan `provider_id = credential` y guardan el 
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
-La sesión de Better Auth vence a los 30 minutos y se renueva con el uso. Revocar acceso elimina las filas de sesión del usuario.
+La sesión de Better Auth vence a los 7 días de inactividad y se renueva con el uso desde el navegador, como máximo una vez al día. Revocar acceso elimina las filas de sesión del usuario.
 
 ### Tabla: verifications
 

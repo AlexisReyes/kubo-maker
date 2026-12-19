@@ -246,6 +246,21 @@ test("password policy, permissions, lockout, idle expiry, and audit redaction", 
   assert.equal(idleUser.status, 201);
   const idleSession = await signIn("idle@kubo.test", "idle-password");
   assert.equal(idleSession.status, 200);
+  const issued = await prisma.session.findFirstOrThrow({ where: { userId: idleUser.payload.id } });
+  const remainingMs = issued.expiresAt.getTime() - Date.now();
+  assert.ok(remainingMs > 6 * 24 * 60 * 60 * 1000, `expected about 7 days, got ${remainingMs}ms`);
+  assert.ok(remainingMs <= 7 * 24 * 60 * 60 * 1000 + 60_000);
+
+  const fiveDays = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+  await prisma.session.update({
+    where: { id: issued.id },
+    data: { expiresAt: fiveDays },
+  });
+  const stillValid = await request("/api/v1/auth/me", { cookies: idleSession.cookies });
+  assert.equal(stillValid.status, 200);
+  const afterApiCheck = await prisma.session.findFirstOrThrow({ where: { id: issued.id } });
+  assert.equal(afterApiCheck.expiresAt.getTime(), fiveDays.getTime());
+
   await prisma.session.updateMany({
     where: { userId: idleUser.payload.id },
     data: { expiresAt: new Date("2020-01-01T00:00:00.000Z") },

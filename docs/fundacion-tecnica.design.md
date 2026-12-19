@@ -12,7 +12,7 @@
 |---|---|---|
 | Identificador de acceso | Email y contraseña. | Arquitectura y diccionario de datos ya usan email; “usuario” en RF-001 no define otro identificador. |
 | Roles por usuario | Un rol por usuario, como define `users.role_id`. | Mantiene compatibilidad con el diccionario existente. |
-| Sesiones | Better Auth con sesiones en PostgreSQL y cookies HttpOnly; `expiresIn` de 30 minutos con renovación al usar la sesión. | Sustituye el token opaco propio y mantiene el vencimiento por inactividad aprobado. |
+| Sesiones | Better Auth con sesiones en PostgreSQL y cookies HttpOnly; `expiresIn` de 7 días con renovación al usar la sesión desde el navegador, como máximo una vez al día. | La API valida la sesión sin renovarla, para que la cookie renovada llegue al navegador. |
 | Librería de autenticación | Better Auth (`better-auth`) sobre el PostgreSQL/Prisma existentes; registro público deshabilitado. | Evita mantener login, recuperación y cookies a mano, sin abrir el alta libre de cuentas. |
 | Permisos | Catálogo `permissions` y relación `role_permissions`; el API autoriza por permiso, no por texto del rol. En esta fase, solo Administrador recibe permisos de administración de usuarios. | Cubre el vacío del ER/diccionario sin inventar permisos para módulos aún no construidos. |
 | Hash de contraseñas | Argon2id, sujeto a comprobar compatibilidad de runtime y librería antes de implementar. | La arquitectura permite Argon2id o bcrypt; se elige una opción resistente a ataques offline. |

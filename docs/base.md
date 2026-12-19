@@ -42,7 +42,7 @@ El objetivo del MVP es centralizar las operaciones esenciales, reducir registros
 
 **RF-005.** Bloqueo temporal después de cinco intentos fallidos de acceso, durante 15 minutos.
 
-**RF-006.** Cierre automático de sesión después de 30 minutos de inactividad.
+**RF-006.** Cierre automático de sesión después de 7 días de inactividad.
 
 **RF-007.** Contraseñas con longitud mínima de 10 caracteres.
 

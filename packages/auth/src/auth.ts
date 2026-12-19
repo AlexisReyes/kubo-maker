@@ -5,6 +5,7 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_RESET_TTL_MS,
   SESSION_IDLE_MS,
+  SESSION_REFRESH_MS,
   clearedLoginFailures,
   isLocked,
   nextFailedLogin,
@@ -14,6 +15,7 @@ import { passwordResetMail } from "./mail.js";
 import { hashPassword, verifyPassword } from "./password.js";
 
 const IDLE_SECONDS = Math.floor(SESSION_IDLE_MS / 1000);
+const REFRESH_SECONDS = Math.floor(SESSION_REFRESH_MS / 1000);
 const RESET_SECONDS = Math.floor(PASSWORD_RESET_TTL_MS / 1000);
 
 function webOrigins(): string[] {
@@ -69,7 +71,7 @@ export function createAuth(prisma: PrismaClient = createPrismaClient()) {
     },
     session: {
       expiresIn: IDLE_SECONDS,
-      updateAge: 0,
+      updateAge: REFRESH_SECONDS,
       modelName: "session",
     },
     user: {

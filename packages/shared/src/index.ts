@@ -35,6 +35,7 @@ export {
   ROLE_PRODUCTION,
   ROLE_SALES,
   SESSION_IDLE_MS,
+  SESSION_REFRESH_MS,
   assertProductionConfig,
   clearedLoginFailures,
   hasPermission,
