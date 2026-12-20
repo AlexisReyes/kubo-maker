@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { CatalogSelect } from "@/components/catalog-select";
+import { DateTimeInput } from "@/components/date-time-input";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -106,28 +108,33 @@ export function QuotesAdmin({
               onSubmit={createQuote}
             >
               <Field label="Cliente">
-                <SelectControl name="customerId" required defaultValue="">
-                  <option value="">Selecciona…</option>
-                  {customers
-                    .filter((customer) => customer.isActive)
-                    .map((customer) => (
-                      <option key={customer.id} value={customer.id}>
-                        {customer.name}
-                      </option>
-                    ))}
-                </SelectControl>
+                <CatalogSelect
+                  name="customerId"
+                  required
+                  defaultValue=""
+                  options={[
+                    { value: "", label: "Selecciona…" },
+                    ...customers
+                      .filter((customer) => customer.isActive)
+                      .map((customer) => ({ value: customer.id, label: customer.name })),
+                  ]}
+                />
               </Field>
               <Field label="Producto">
-                <SelectControl name="productId" required defaultValue="">
-                  <option value="">Selecciona…</option>
-                  {products
-                    .filter((product) => product.isActive)
-                    .map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.name} ({product.sku}) — ${product.salePrice}
-                      </option>
-                    ))}
-                </SelectControl>
+                <CatalogSelect
+                  name="productId"
+                  required
+                  defaultValue=""
+                  options={[
+                    { value: "", label: "Selecciona…" },
+                    ...products
+                      .filter((product) => product.isActive)
+                      .map((product) => ({
+                        value: product.id,
+                        label: `${product.name} (${product.sku}) — $${product.salePrice}`,
+                      })),
+                  ]}
+                />
               </Field>
               <Field label="Cantidad">
                 <Input name="quantity" defaultValue="1" required />
@@ -136,16 +143,20 @@ export function QuotesAdmin({
                 <Input name="unitPrice" placeholder="Hereda del producto si lo dejas vacío" />
               </Field>
               <Field label="Vigencia">
-                <Input name="validUntil" type="date" />
+                <DateTimeInput name="validUntil" type="date" />
               </Field>
               {canDiscount ? (
                 <>
                   <Field label="Descuento del documento">
-                    <SelectControl name="discountType" defaultValue="">
-                      <option value="">Sin descuento</option>
-                      <option value="PERCENT">Porcentaje</option>
-                      <option value="FIXED">Importe fijo</option>
-                    </SelectControl>
+                    <CatalogSelect
+                      name="discountType"
+                      defaultValue=""
+                      options={[
+                        { value: "", label: "Sin descuento" },
+                        { value: "PERCENT", label: "Porcentaje" },
+                        { value: "FIXED", label: "Importe fijo" },
+                      ]}
+                    />
                   </Field>
                   <Field label="Valor del descuento">
                     <Input name="discountValue" />

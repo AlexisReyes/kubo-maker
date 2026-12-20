@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { CatalogSelect } from "@/components/catalog-select";
+import { DateTimeInput } from "@/components/date-time-input";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -183,17 +185,22 @@ export function OrderDetailAdmin({
           <CardContent>
             <form className="grid gap-4" onSubmit={registerPayment}>
               <Field label="Método">
-                <SelectControl name="paymentMethod" required defaultValue="CASH">
-                  <option value="CASH">Efectivo</option>
-                  <option value="BANK_TRANSFER">Transferencia</option>
-                  <option value="CARD">Tarjeta</option>
-                </SelectControl>
+                <CatalogSelect
+                  name="paymentMethod"
+                  required
+                  defaultValue="CASH"
+                  options={[
+                    { value: "CASH", label: "Efectivo" },
+                    { value: "BANK_TRANSFER", label: "Transferencia" },
+                    { value: "CARD", label: "Tarjeta" },
+                  ]}
+                />
               </Field>
               <Field label="Importe">
                 <Input name="amount" required defaultValue={order.balance} />
               </Field>
               <Field label="Fecha">
-                <Input
+                <DateTimeInput
                   name="paidAt"
                   type="datetime-local"
                   defaultValue={new Date().toISOString().slice(0, 16)}

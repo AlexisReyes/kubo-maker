@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Field, SelectControl } from "@/components/field";
+import { CatalogSelect } from "@/components/catalog-select";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
 import { mutate } from "@/lib/api";
@@ -73,30 +74,26 @@ export function FinishedReceiptDialog({
         </Field>
       ) : (
         <Field label="Producto">
-          <SelectControl
+          <CatalogSelect
             name="productId"
             required
             value={productId}
-            onChange={(event) => setProductId(event.target.value)}
-          >
-            {stockable.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} · {item.sku}
-              </option>
-            ))}
-          </SelectControl>
+            onValueChange={setProductId}
+            options={stockable.map((item) => ({ value: item.id, label: `${item.name} · ${item.sku}` }))}
+          />
         </Field>
       )}
       {variants.length > 0 ? (
         <Field label="Variante">
-          <SelectControl key={selected?.id ?? "base"} name="variantId" defaultValue="">
-            <option value="">Producto base</option>
-            {variants.map((variant) => (
-              <option key={variant.id} value={variant.id}>
-                {variant.name} · {variant.sku}
-              </option>
-            ))}
-          </SelectControl>
+          <CatalogSelect
+            key={selected?.id ?? "base"}
+            name="variantId"
+            defaultValue=""
+            options={[
+              { value: "", label: "Producto base" },
+              ...variants.map((variant) => ({ value: variant.id, label: `${variant.name} · ${variant.sku}` })),
+            ]}
+          />
         </Field>
       ) : null}
       <Field label="Cantidad">

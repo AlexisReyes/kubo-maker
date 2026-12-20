@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { FinishedReceiptDialog } from "@/components/finished-receipt-dialog";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
@@ -115,19 +116,22 @@ export function ProductsAdmin({
                 <Input name="unitCost" type="number" min="0" step="0.01" />
               </Field>
               <Field label="Tipo">
-                <SelectControl name="productType" defaultValue="STANDARD">
-                  <option value="STANDARD">Propio</option>
-                  <option value="CUSTOM">Personalizado</option>
-                </SelectControl>
+                <CatalogSelect
+                  name="productType"
+                  defaultValue="STANDARD"
+                  options={[
+                    { value: "STANDARD", label: "Propio" },
+                    { value: "CUSTOM", label: "Personalizado" },
+                  ]}
+                />
               </Field>
               <Field label="Categoría">
-                <SelectControl name="categoryId" required defaultValue={activeCategories[0]?.id ?? ""}>
-                  {activeCategories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </SelectControl>
+                <CatalogSelect
+                  name="categoryId"
+                  required
+                  defaultValue={activeCategories[0]?.id ?? ""}
+                  options={activeCategories.map((category) => ({ value: category.id, label: category.name }))}
+                />
               </Field>
               <Field label="Descripción">
                 <Input name="description" maxLength={5000} />
@@ -211,15 +215,14 @@ export function ProductsAdmin({
                             <Input name="description" maxLength={5000} defaultValue={product.description ?? ""} />
                           </Field>
                           <Field label="Categoría">
-                            <SelectControl name="categoryId" required defaultValue={product.categoryId}>
-                              {categories
+                            <CatalogSelect
+                              name="categoryId"
+                              required
+                              defaultValue={product.categoryId}
+                              options={categories
                                 .filter((category) => category.isActive || category.id === product.categoryId)
-                                .map((category) => (
-                                  <option key={category.id} value={category.id}>
-                                    {category.name}
-                                  </option>
-                                ))}
-                            </SelectControl>
+                                .map((category) => ({ value: category.id, label: category.name }))}
+                            />
                           </Field>
                           <Field label="Precio">
                             <Input

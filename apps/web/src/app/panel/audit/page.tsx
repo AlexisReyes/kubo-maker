@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { CatalogSelect } from "@/components/catalog-select";
+import { DateTimeInput } from "@/components/date-time-input";
+import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { PermissionAlert } from "@/components/permission-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiGet } from "@/lib/session";
 
@@ -170,27 +171,21 @@ function FilterForm({
       <CardContent className="pt-6">
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end" method="get">
           <Field label="Acción">
-            <SelectControl name="action" defaultValue={filters.action}>
-              <option value="">Todas</option>
-              {actions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </SelectControl>
+            <CatalogSelect
+              name="action"
+              defaultValue={filters.action}
+              options={[{ value: "", label: "Todas" }, ...actions.map((item) => ({ value: item, label: item }))]}
+            />
           </Field>
           <Field label="Entidad">
-            <SelectControl name="entityType" defaultValue={filters.entityType}>
-              <option value="">Todas</option>
-              {entityTypes.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </SelectControl>
+            <CatalogSelect
+              name="entityType"
+              defaultValue={filters.entityType}
+              options={[{ value: "", label: "Todas" }, ...entityTypes.map((item) => ({ value: item, label: item }))]}
+            />
           </Field>
           <Field label="Fecha">
-            <Input name="date" type="date" defaultValue={rawDate} />
+            <DateTimeInput name="date" type="date" defaultValue={rawDate} />
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="submit">Filtrar</Button>

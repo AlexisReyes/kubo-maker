@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -233,14 +234,14 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
                 <Input name="file" type="file" accept="image/jpeg,image/png,image/webp" required />
               </Field>
               <Field label="Variante (opcional)">
-                <SelectControl name="variantId" defaultValue="">
-                  <option value="">Producto</option>
-                  {product.variants.map((variant) => (
-                    <option key={variant.id} value={variant.id}>
-                      {variant.name}
-                    </option>
-                  ))}
-                </SelectControl>
+                <CatalogSelect
+                  name="variantId"
+                  defaultValue=""
+                  options={[
+                    { value: "", label: "Producto" },
+                    ...product.variants.map((variant) => ({ value: variant.id, label: variant.name })),
+                  ]}
+                />
               </Field>
               <Button type="submit" disabled={pending}>
                 {pending ? "Subiendo…" : "Subir imagen"}

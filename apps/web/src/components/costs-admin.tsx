@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -152,11 +153,15 @@ export function CostsAdmin({
                   />
                 </Field>
                 <Field label="Redondeo">
-                  <SelectControl name="roundingMode" defaultValue={current?.roundingMode ?? "INTEGER"}>
-                    <option value="INTEGER">Pesos enteros</option>
-                    <option value="MULTIPLE_OF_5">Múltiplos de 5</option>
-                    <option value="MULTIPLE_OF_10">Múltiplos de 10</option>
-                  </SelectControl>
+                  <CatalogSelect
+                    name="roundingMode"
+                    defaultValue={current?.roundingMode ?? "INTEGER"}
+                    options={[
+                      { value: "INTEGER", label: "Pesos enteros" },
+                      { value: "MULTIPLE_OF_5", label: "Múltiplos de 5" },
+                      { value: "MULTIPLE_OF_10", label: "Múltiplos de 10" },
+                    ]}
+                  />
                 </Field>
               </FormDialog>
               <FormDialog
@@ -166,24 +171,25 @@ export function CostsAdmin({
                 onSubmit={saveMargin}
               >
                 <Field label="Alcance">
-                  <SelectControl
+                  <CatalogSelect
                     name="scopeType"
                     value={scope}
-                    onChange={(event) => setScope(event.target.value)}
-                  >
-                    <option value="CATEGORY">Categoría</option>
-                    <option value="PRODUCT">Producto</option>
-                    <option value="VARIANT">Variante</option>
-                  </SelectControl>
+                    onValueChange={setScope}
+                    options={[
+                      { value: "CATEGORY", label: "Categoría" },
+                      { value: "PRODUCT", label: "Producto" },
+                      { value: "VARIANT", label: "Variante" },
+                    ]}
+                  />
                 </Field>
                 <Field label="Registro">
-                  <SelectControl name="scopeId" required defaultValue={options[0]?.id ?? ""}>
-                    {options.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </SelectControl>
+                  <CatalogSelect
+                    key={scope}
+                    name="scopeId"
+                    required
+                    defaultValue={options[0]?.id ?? ""}
+                    options={options.map((option) => ({ value: option.id, label: option.name }))}
+                  />
                 </Field>
                 <Field label="Margen %">
                   <Input name="marginPercentage" type="number" min="0" max="99.9999" step="0.0001" required />

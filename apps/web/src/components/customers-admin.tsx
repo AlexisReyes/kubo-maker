@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -125,14 +126,11 @@ export function CustomersAdmin({
                 <Input name="email" type="email" maxLength={255} />
               </Field>
               <Field label="Fuente de prospección">
-                <SelectControl name="prospectingSource" defaultValue="">
-                  <option value="">Sin especificar</option>
-                  {PROSPECTING_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </SelectControl>
+                <CatalogSelect
+                  name="prospectingSource"
+                  defaultValue=""
+                  options={[{ value: "", label: "Sin especificar" }, ...PROSPECTING_OPTIONS]}
+                />
               </Field>
               <Field label="Notas">
                 <Input name="notes" maxLength={5000} />

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -98,12 +99,16 @@ export function MaintenanceAdmin({
 
       <form method="get" className="flex flex-wrap items-end gap-3">
         <Field label="Estado" className="min-w-48">
-          <SelectControl name="status" defaultValue={status}>
-            <option value="ALL">Todos</option>
-            <option value="OVERDUE">Vencido</option>
-            <option value="SOON">Próximo</option>
-            <option value="SCHEDULED">Programado</option>
-          </SelectControl>
+          <CatalogSelect
+            name="status"
+            defaultValue={status}
+            options={[
+              { value: "ALL", label: "Todos" },
+              { value: "OVERDUE", label: "Vencido" },
+              { value: "SOON", label: "Próximo" },
+              { value: "SCHEDULED", label: "Programado" },
+            ]}
+          />
         </Field>
         <Button type="submit" variant="outline">
           Filtrar
