@@ -13,7 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { mutate } from "@/lib/api";
 import { notifyResult } from "@/lib/notify";
-import { PROSPECTING_LABELS, PROSPECTING_OPTIONS, type ManagedCustomer } from "./customers-admin";
+import { PROSPECTING_LABELS, PROSPECTING_OPTIONS } from "./customer-create-dialog";
+import type { ManagedCustomer } from "./customers-admin";
 
 export type CustomerHistoryEntry = {
   id: string;

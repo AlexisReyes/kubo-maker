@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { CatalogSelect } from "@/components/catalog-select";
+import { CustomerCreateDialog, PROSPECTING_LABELS } from "@/components/customer-create-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/field";
-import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import {
   SortableTableHead,
@@ -22,18 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mutate } from "@/lib/api";
 import { notifyResult } from "@/lib/notify";
-
-const PROSPECTING_OPTIONS = [
-  { value: "FACEBOOK", label: "Facebook" },
-  { value: "WHATSAPP", label: "WhatsApp" },
-  { value: "INSTAGRAM", label: "Instagram" },
-  { value: "PERSONAL", label: "Personal" },
-  { value: "OTHER", label: "Otro" },
-] as const;
-
-const PROSPECTING_LABELS: Record<string, string> = Object.fromEntries(
-  PROSPECTING_OPTIONS.map((option) => [option.value, option.label]),
-);
 
 export type ManagedCustomer = {
   id: string;
@@ -79,21 +66,6 @@ export function CustomersAdmin({
     setSortDirection(next.direction);
   }
 
-  async function createCustomer(form: FormData) {
-    if (!canManage) return false;
-    const source = String(form.get("prospectingSource") ?? "").trim();
-    const result = await mutate("/api/v1/customers", "POST", {
-      name: form.get("name"),
-      phone: form.get("phone") || null,
-      email: form.get("email") || null,
-      notes: form.get("notes") || null,
-      prospectingSource: source === "" ? null : source,
-    });
-    if (!notifyResult(result, "Cliente creado.")) return false;
-    router.refresh();
-    return true;
-  }
-
   async function setActive(customer: ManagedCustomer) {
     if (!canManage) return;
     const result = await mutate(`/api/v1/customers/${customer.id}/active`, "PATCH", {
@@ -107,37 +79,7 @@ export function CustomersAdmin({
     <section className="grid gap-4">
       <PageHeader
         title="Clientes"
-        actions={
-          canManage ? (
-            <FormDialog
-              triggerLabel="Nuevo cliente"
-              title="Nuevo cliente"
-              description="Captura los datos del cliente."
-              submitLabel="Crear cliente"
-              onSubmit={createCustomer}
-            >
-              <Field label="Nombre">
-                <Input name="name" required maxLength={200} />
-              </Field>
-              <Field label="Teléfono">
-                <Input name="phone" maxLength={30} />
-              </Field>
-              <Field label="Correo">
-                <Input name="email" type="email" maxLength={255} />
-              </Field>
-              <Field label="Fuente de prospección">
-                <CatalogSelect
-                  name="prospectingSource"
-                  defaultValue=""
-                  options={[{ value: "", label: "Sin especificar" }, ...PROSPECTING_OPTIONS]}
-                />
-              </Field>
-              <Field label="Notas">
-                <Input name="notes" maxLength={5000} />
-              </Field>
-            </FormDialog>
-          ) : null
-        }
+        actions={canManage ? <CustomerCreateDialog /> : null}
       />
 
       <Field label="Buscar">
@@ -208,4 +150,4 @@ export function CustomersAdmin({
   );
 }
 
-export { PROSPECTING_OPTIONS, PROSPECTING_LABELS };
+export { PROSPECTING_LABELS, PROSPECTING_OPTIONS } from "@/components/customer-create-dialog";
