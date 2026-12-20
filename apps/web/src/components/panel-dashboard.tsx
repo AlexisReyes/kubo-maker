@@ -8,10 +8,12 @@ import {
 } from "@kubo-maker/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ChangeEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
-import { Field, SelectControl } from "@/components/field";
+import { CatalogSelect } from "@/components/catalog-select";
+import { DateTimeInput } from "@/components/date-time-input";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -95,13 +97,16 @@ export function PanelDashboard({
               onSubmit={registerExpense}
             >
               <Field label="Categoría" htmlFor="expense-category">
-                <SelectControl id="expense-category" name="category" required defaultValue="PACKAGING">
-                  {OPERATING_EXPENSE_CATEGORIES.map((category) => (
-                    <option key={category} value={category}>
-                      {CATEGORY_LABELS[category]}
-                    </option>
-                  ))}
-                </SelectControl>
+                <CatalogSelect
+                  id="expense-category"
+                  name="category"
+                  required
+                  defaultValue="PACKAGING"
+                  options={OPERATING_EXPENSE_CATEGORIES.map((category) => ({
+                    value: category,
+                    label: CATEGORY_LABELS[category],
+                  }))}
+                />
               </Field>
               <Field label="Descripción" htmlFor="expense-description">
                 <Input id="expense-description" name="description" required maxLength={200} />
@@ -110,7 +115,7 @@ export function PanelDashboard({
                 <Input id="expense-amount" name="amount" type="number" min="0.01" step="0.01" required />
               </Field>
               <Field label="Fecha" htmlFor="expense-date">
-                <Input id="expense-date" name="spentAt" type="date" required defaultValue={todayInputValue()} />
+                <DateTimeInput id="expense-date" name="spentAt" type="date" required defaultValue={todayInputValue()} />
               </Field>
             </FormDialog>
           ) : null
@@ -271,20 +276,22 @@ function RangeSelect({
   days: DashboardRangeDays;
   onChange: (days: DashboardRangeDays) => void;
 }) {
-  function handleChange(event: ChangeEvent<HTMLSelectElement>) {
-    const next = Number(event.target.value);
+  function handleChange(nextValue: string) {
+    const next = Number(nextValue);
     if (next === 7 || next === 30 || next === 90 || next === 180) onChange(next);
   }
 
   return (
     <Field label="Periodo" htmlFor="dashboard-range" className="max-w-xs">
-      <SelectControl id="dashboard-range" value={String(days)} onChange={handleChange}>
-        {DASHBOARD_RANGE_DAYS.map((option) => (
-          <option key={option} value={option}>
-            {`Últimos ${option} días`}
-          </option>
-        ))}
-      </SelectControl>
+      <CatalogSelect
+        id="dashboard-range"
+        value={String(days)}
+        onValueChange={handleChange}
+        options={DASHBOARD_RANGE_DAYS.map((option) => ({
+          value: String(option),
+          label: `Últimos ${option} días`,
+        }))}
+      />
     </Field>
   );
 }

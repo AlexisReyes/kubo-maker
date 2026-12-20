@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BrandTaggingSelect } from "@/components/brand-tagging-select";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -115,13 +116,13 @@ export function MaterialsAdmin({ materials, canManage }: { materials: MaterialRo
                 <Input name="name" required maxLength={150} />
               </Field>
               <Field label="Tipo" htmlFor="material-type">
-                <SelectControl id="material-type" name="materialType" required defaultValue={DEFAULT_MATERIAL_TYPE}>
-                  {MATERIAL_TYPES.map((materialType) => (
-                    <option key={materialType} value={materialType}>
-                      {materialType}
-                    </option>
-                  ))}
-                </SelectControl>
+                <CatalogSelect
+                  id="material-type"
+                  name="materialType"
+                  required
+                  defaultValue={DEFAULT_MATERIAL_TYPE}
+                  options={MATERIAL_TYPES.map((materialType) => ({ value: materialType, label: materialType }))}
+                />
               </Field>
               <Field label="Marca" htmlFor="material-brand">
                 <BrandTaggingSelect brands={brands} />

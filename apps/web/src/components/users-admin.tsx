@@ -3,8 +3,9 @@
 import { PASSWORD_MIN_LENGTH } from "@kubo-maker/shared";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -81,13 +82,12 @@ export function UsersAdmin({ users, roles }: { users: ManagedUser[]; roles: Mana
               <Input name="password" type="password" required minLength={PASSWORD_MIN_LENGTH} />
             </Field>
             <Field label="Rol">
-              <SelectControl name="roleId" required defaultValue={roles[0]?.id ?? ""}>
-                {roles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.name}
-                  </option>
-                ))}
-              </SelectControl>
+              <CatalogSelect
+                name="roleId"
+                required
+                defaultValue={roles[0]?.id ?? ""}
+                options={roles.map((role) => ({ value: role.id, label: role.name }))}
+              />
             </Field>
           </FormDialog>
         }
@@ -118,17 +118,12 @@ export function UsersAdmin({ users, roles }: { users: ManagedUser[]; roles: Mana
                     <TableCell className="font-medium">{user.name}</TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>
-                      <SelectControl
+                      <CatalogSelect
                         value={user.role.id}
-                        onChange={(event) => void changeRole(user, event.target.value)}
+                        onValueChange={(roleId) => void changeRole(user, roleId)}
                         aria-label={`Rol de ${user.name}`}
-                      >
-                        {roles.map((role) => (
-                          <option key={role.id} value={role.id}>
-                            {role.name}
-                          </option>
-                        ))}
-                      </SelectControl>
+                        options={roles.map((role) => ({ value: role.id, label: role.name }))}
+                      />
                     </TableCell>
                     <TableCell>
                       <StatusBadge active={user.active} />

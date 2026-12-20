@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { DateTimeInput } from "@/components/date-time-input";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
@@ -104,7 +105,7 @@ function PrinterFields({ printer }: { printer?: PrinterRow }) {
           htmlFor="printer-purchased-at"
           hint="Día en que se registra el gasto en la gráfica del panel."
         >
-          <Input
+          <DateTimeInput
             id="printer-purchased-at"
             name="purchasedAt"
             type="date"

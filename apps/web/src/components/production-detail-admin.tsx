@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
-import { Field, SelectControl } from "@/components/field";
+import { CatalogSelect } from "@/components/catalog-select";
+import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -215,13 +216,12 @@ function ProductionJobPanel({
       {canManage && (job.status === "PENDING" || job.status === "SCHEDULED") ? (
         <form className="grid gap-4" onSubmit={onAssign}>
           <Field label="Impresora">
-            <SelectControl name="printerId" required defaultValue={job.printerId ?? activePrinters[0]?.id}>
-              {activePrinters.map((printer) => (
-                <option key={printer.id} value={printer.id}>
-                  {printer.name}
-                </option>
-              ))}
-            </SelectControl>
+            <CatalogSelect
+              name="printerId"
+              required
+              defaultValue={job.printerId ?? activePrinters[0]?.id}
+              options={activePrinters.map((printer) => ({ value: printer.id, label: printer.name }))}
+            />
           </Field>
           <Button type="submit" disabled={pending || activePrinters.length === 0}>
             Asignar
@@ -235,13 +235,12 @@ function ProductionJobPanel({
             <Input name="estimatedHours" required inputMode="decimal" />
           </Field>
           <Field label="Material">
-            <SelectControl name="materialId" required defaultValue={activeMaterials[0]?.id}>
-              {activeMaterials.map((material) => (
-                <option key={material.id} value={material.id}>
-                  {material.name}
-                </option>
-              ))}
-            </SelectControl>
+            <CatalogSelect
+              name="materialId"
+              required
+              defaultValue={activeMaterials[0]?.id}
+              options={activeMaterials.map((material) => ({ value: material.id, label: material.name }))}
+            />
           </Field>
           <Field label="Gramos">
             <Input name="quantityG" required inputMode="decimal" />
@@ -337,10 +336,15 @@ function ProductionJobPanel({
       {canManage && job.status === "FINISHED" && !job.qualityCheck ? (
         <form className="grid gap-4" onSubmit={onQuality}>
           <Field label="Resultado">
-            <SelectControl name="result" required defaultValue="APPROVED">
-              <option value="APPROVED">Aprobado</option>
-              <option value="REJECTED">Rechazado</option>
-            </SelectControl>
+            <CatalogSelect
+              name="result"
+              required
+              defaultValue="APPROVED"
+              options={[
+                { value: "APPROVED", label: "Aprobado" },
+                { value: "REJECTED", label: "Rechazado" },
+              ]}
+            />
           </Field>
           <Field label="Observaciones">
             <Input name="observations" maxLength={2000} />

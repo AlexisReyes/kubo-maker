@@ -2,7 +2,8 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, SelectControl } from "@/components/field";
+import { CatalogSelect } from "@/components/catalog-select";
+import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -153,51 +154,45 @@ export function CostCalculator({
         <CardContent>
           <form className="grid gap-4" onSubmit={calculate}>
             <Field label="Producto">
-              <SelectControl
+              <CatalogSelect
                 name="productId"
                 value={productId}
-                onChange={(event) => {
-                  setProductId(event.target.value);
+                onValueChange={(next) => {
+                  setProductId(next);
                   setVariantId("");
                   setResult(null);
                   setPriceDialogOpen(false);
                 }}
-              >
-                <option value="">Sin catálogo</option>
-                {products.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name}
-                  </option>
-                ))}
-              </SelectControl>
+                options={[
+                  { value: "", label: "Sin catálogo" },
+                  ...products.map((product) => ({ value: product.id, label: product.name })),
+                ]}
+              />
             </Field>
             <Field label="Variante">
-              <SelectControl
+              <CatalogSelect
                 name="variantId"
                 value={variantId}
-                onChange={(event) => {
-                  setVariantId(event.target.value);
+                onValueChange={(next) => {
+                  setVariantId(next);
                   setResult(null);
                   setPriceDialogOpen(false);
                 }}
-              >
-                <option value="">Producto completo</option>
-                {visibleVariants.map((variant) => (
-                  <option key={variant.id} value={variant.id}>
-                    {variant.name}
-                  </option>
-                ))}
-              </SelectControl>
+                options={[
+                  { value: "", label: "Producto completo" },
+                  ...visibleVariants.map((variant) => ({ value: variant.id, label: variant.name })),
+                ]}
+              />
             </Field>
             <Field label="Impresora">
-              <SelectControl name="printerId" defaultValue={defaultPrinterId}>
-                <option value="">Sin impresora</option>
-                {printers.map((printer) => (
-                  <option key={printer.id} value={printer.id}>
-                    {printer.name}
-                  </option>
-                ))}
-              </SelectControl>
+              <CatalogSelect
+                name="printerId"
+                defaultValue={defaultPrinterId}
+                options={[
+                  { value: "", label: "Sin impresora" },
+                  ...printers.map((printer) => ({ value: printer.id, label: printer.name })),
+                ]}
+              />
             </Field>
             <Field label="Horas de impresión">
               <Input name="printHours" type="number" min="0" step="0.0001" defaultValue="0" required />
@@ -208,22 +203,15 @@ export function CostCalculator({
             {materialRows.map((row) => (
               <div key={row.key} className="grid gap-4 rounded-lg border p-4">
                 <Field label="Material">
-                  <SelectControl
+                  <CatalogSelect
                     value={row.materialId}
-                    onChange={(event) => {
+                    onValueChange={(materialId) => {
                       setMaterialRows(
-                        materialRows.map((item) =>
-                          item.key === row.key ? { ...item, materialId: event.target.value } : item,
-                        ),
+                        materialRows.map((item) => (item.key === row.key ? { ...item, materialId } : item)),
                       );
                     }}
-                  >
-                    {materials.map((material) => (
-                      <option key={material.id} value={material.id}>
-                        {material.name}
-                      </option>
-                    ))}
-                  </SelectControl>
+                    options={materials.map((material) => ({ value: material.id, label: material.name }))}
+                  />
                 </Field>
                 <Field label="Gramos">
                   <Input

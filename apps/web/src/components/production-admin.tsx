@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -72,18 +73,16 @@ export function ProductionAdmin({
               onSubmit={createOrder}
             >
               <Field label="Pedido">
-                <SelectControl
+                <CatalogSelect
                   name="orderId"
                   value={orderId}
-                  onChange={(event) => setOrderId(event.target.value)}
+                  onValueChange={setOrderId}
                   required
-                >
-                  {eligible.map((order) => (
-                    <option key={order.id} value={order.id}>
-                      {order.folio} — {order.customerName} ({order.items.length} partidas)
-                    </option>
-                  ))}
-                </SelectControl>
+                  options={eligible.map((order) => ({
+                    value: order.id,
+                    label: `${order.folio} — ${order.customerName} (${order.items.length} partidas)`,
+                  }))}
+                />
               </Field>
             </FormDialog>
           ) : null

@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { CatalogSelect } from "@/components/catalog-select";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -98,10 +99,14 @@ export function DeliveriesAdmin({
                       onSubmit={(form) => deliver(order, form)}
                     >
                       <Field label="Modalidad">
-                        <SelectControl name="deliveryType" defaultValue="LOCAL">
-                          <option value="LOCAL">Local</option>
-                          <option value="OWN_COURIER">Repartidor propio</option>
-                        </SelectControl>
+                        <CatalogSelect
+                          name="deliveryType"
+                          defaultValue="LOCAL"
+                          options={[
+                            { value: "LOCAL", label: "Local" },
+                            { value: "OWN_COURIER", label: "Repartidor propio" },
+                          ]}
+                        />
                       </Field>
                       {order.lines.map((line) => (
                         <Field key={line.orderItemId} label={`${line.description} (hasta ${line.shippable})`}>

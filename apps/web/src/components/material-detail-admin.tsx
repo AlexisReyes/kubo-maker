@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { CatalogSelect } from "@/components/catalog-select";
+import { DateTimeInput } from "@/components/date-time-input";
 import { EmptyState } from "@/components/empty-state";
-import { Field, SelectControl } from "@/components/field";
+import { Field } from "@/components/field";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -206,7 +208,7 @@ export function MaterialDetailAdmin({ material, canManage }: { material: Materia
                 <Input name="purchaseCost" type="number" min="0" step="0.01" required />
               </Field>
               <Field label="Recibida">
-                <Input name="receivedAt" type="datetime-local" />
+                <DateTimeInput name="receivedAt" type="datetime-local" />
               </Field>
               <Button type="submit" disabled={pending}>
                 Registrar entrada
@@ -245,19 +247,25 @@ export function MaterialDetailAdmin({ material, canManage }: { material: Materia
           <CardContent>
             <form className="grid gap-4" onSubmit={submitAdjustment}>
               <Field label="Bobina">
-                <SelectControl name="lotId" required defaultValue={material.lots[0]?.id}>
-                  {material.lots.map((lot) => (
-                    <option key={lot.id} value={lot.id}>
-                      {lot.lotCode ?? lot.id.slice(0, 8)} · {lot.remainingWeightG} g
-                    </option>
-                  ))}
-                </SelectControl>
+                <CatalogSelect
+                  name="lotId"
+                  required
+                  defaultValue={material.lots[0]?.id}
+                  options={material.lots.map((lot) => ({
+                    value: lot.id,
+                    label: `${lot.lotCode ?? lot.id.slice(0, 8)} · ${lot.remainingWeightG} g`,
+                  }))}
+                />
               </Field>
               <Field label="Dirección">
-                <SelectControl name="direction" defaultValue="out">
-                  <option value="out">Salida</option>
-                  <option value="in">Entrada</option>
-                </SelectControl>
+                <CatalogSelect
+                  name="direction"
+                  defaultValue="out"
+                  options={[
+                    { value: "out", label: "Salida" },
+                    { value: "in", label: "Entrada" },
+                  ]}
+                />
               </Field>
               <Field label="Gramos">
                 <Input name="quantityG" type="number" min="0.0001" step="0.0001" required />
