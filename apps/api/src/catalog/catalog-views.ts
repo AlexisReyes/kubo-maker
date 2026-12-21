@@ -27,7 +27,9 @@ export type PublicVariant = {
   sku: string;
   salePrice: string | null;
   suggestedPrice: string | null;
+  distributorPrice: string | null;
   effectiveSalePrice: string;
+  effectiveDistributorPrice: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -45,6 +47,7 @@ export type PublicProduct = {
   salePrice: string;
   unitCost: string | null;
   suggestedPrice: string | null;
+  distributorPrice: string | null;
   productType: string;
   isActive: boolean;
   createdAt: string;
@@ -82,9 +85,11 @@ export function presentImage(image: ProductImage): PublicImage {
 
 export function presentVariant(
   variant: ProductVariant & { images?: ProductImage[] },
-  productSalePrice: Prisma.Decimal | string | number,
+  product: Pick<Product, "salePrice" | "distributorPrice">,
 ): PublicVariant {
   const salePrice = variant.salePrice === null ? null : money(variant.salePrice);
+  const distributorPrice = variant.distributorPrice === null ? null : money(variant.distributorPrice);
+  const productDistributorPrice = product.distributorPrice === null ? null : money(product.distributorPrice);
   return {
     id: variant.id,
     productId: variant.productId,
@@ -92,7 +97,9 @@ export function presentVariant(
     sku: variant.sku,
     salePrice,
     suggestedPrice: variant.suggestedPrice === null ? null : money(variant.suggestedPrice),
-    effectiveSalePrice: salePrice ?? money(productSalePrice),
+    distributorPrice,
+    effectiveSalePrice: salePrice ?? money(product.salePrice),
+    effectiveDistributorPrice: distributorPrice ?? productDistributorPrice,
     isActive: variant.isActive,
     createdAt: variant.createdAt.toISOString(),
     updatedAt: variant.updatedAt.toISOString(),
@@ -119,11 +126,12 @@ export function presentProduct(
     salePrice: money(product.salePrice),
     unitCost: product.unitCost === null ? null : money(product.unitCost),
     suggestedPrice: product.suggestedPrice === null ? null : money(product.suggestedPrice),
+    distributorPrice: product.distributorPrice === null ? null : money(product.distributorPrice),
     productType: product.productType,
     isActive: product.isActive,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
-    variants: (product.variants ?? []).map((variant) => presentVariant(variant, product.salePrice)),
+    variants: (product.variants ?? []).map((variant) => presentVariant(variant, product)),
     images: productImages.map(presentImage),
   };
 }

@@ -24,6 +24,7 @@ export type ManagedProduct = {
   sku: string;
   salePrice: string;
   unitCost: string | null;
+  distributorPrice: string | null;
   productType: string;
   isActive: boolean;
   categoryId: string;
@@ -51,6 +52,7 @@ export function ProductsAdmin({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [newProductType, setNewProductType] = useState("STANDARD");
   const activeCategories = categories.filter((category) => category.isActive);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -70,9 +72,11 @@ export function ProductsAdmin({
       sku: form.get("sku"),
       salePrice: form.get("salePrice"),
       unitCost: form.get("unitCost") || null,
-      productType: form.get("productType"),
+      distributorPrice: newProductType === "STANDARD" ? form.get("distributorPrice") || null : null,
+      productType: newProductType,
     });
     if (!notifyResult(result, "Producto creado.")) return false;
+    setNewProductType("STANDARD");
     router.refresh();
     return true;
   }
@@ -85,6 +89,7 @@ export function ProductsAdmin({
       categoryId: form.get("categoryId"),
       salePrice: form.get("salePrice"),
       unitCost: form.get("unitCost") || null,
+      ...(product.productType === "STANDARD" ? { distributorPrice: form.get("distributorPrice") || null } : {}),
     });
     if (!notifyResult(result, "Producto actualizado.")) return false;
     router.refresh();
@@ -115,10 +120,16 @@ export function ProductsAdmin({
               <Field label="Costo">
                 <Input name="unitCost" type="number" min="0" step="0.01" />
               </Field>
+              {newProductType === "STANDARD" ? (
+                <Field label="Precio distribuidor" hint="Vacío = igual al precio.">
+                  <Input name="distributorPrice" type="number" min="0" step="0.01" />
+                </Field>
+              ) : null}
               <Field label="Tipo">
                 <CatalogSelect
                   name="productType"
-                  defaultValue="STANDARD"
+                  value={newProductType}
+                  onValueChange={setNewProductType}
                   options={[
                     { value: "STANDARD", label: "Propio" },
                     { value: "CUSTOM", label: "Personalizado" },
@@ -165,6 +176,7 @@ export function ProductsAdmin({
                   <TableHead>Categoría</TableHead>
                   <TableHead>Precio</TableHead>
                   <TableHead>Costo</TableHead>
+                  <TableHead>Precio distribuidor</TableHead>
                   <TableHead>Existencia</TableHead>
                   <TableHead>Estado</TableHead>
                   {canManage || canReceive ? <TableHead>Acciones</TableHead> : null}
@@ -182,6 +194,7 @@ export function ProductsAdmin({
                     <TableCell>{product.category.name}</TableCell>
                     <TableCell>${product.salePrice}</TableCell>
                     <TableCell>{product.unitCost ? `$${product.unitCost}` : "—"}</TableCell>
+                    <TableCell>{product.distributorPrice ? `$${product.distributorPrice}` : "—"}</TableCell>
                     <TableCell>{freeStockLabel(product, stockByProductId)}</TableCell>
                     <TableCell>
                       <StatusBadge active={product.isActive} />
@@ -199,7 +212,7 @@ export function ProductsAdmin({
                         ) : null}
                         {canManage ? (
                         <FormDialog
-                          key={`${product.id}-${product.categoryId}-${product.salePrice}-${product.unitCost ?? ""}`}
+                          key={`${product.id}-${product.categoryId}-${product.salePrice}-${product.unitCost ?? ""}-${product.distributorPrice ?? ""}`}
                           triggerLabel="Editar"
                           title="Editar producto"
                           submitLabel="Guardar cambios"
@@ -243,6 +256,17 @@ export function ProductsAdmin({
                               defaultValue={product.unitCost ?? ""}
                             />
                           </Field>
+                          {product.productType === "STANDARD" ? (
+                            <Field label="Precio distribuidor">
+                              <Input
+                                name="distributorPrice"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                defaultValue={product.distributorPrice ?? ""}
+                              />
+                            </Field>
+                          ) : null}
                         </FormDialog>
                         ) : null}
                       </TableCell>

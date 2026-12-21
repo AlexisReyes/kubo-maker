@@ -21,6 +21,7 @@ export type ProductDetail = {
   sku: string;
   salePrice: string;
   suggestedPrice: string | null;
+  distributorPrice: string | null;
   productType: string;
   description: string | null;
   characteristics: string | null;
@@ -32,7 +33,9 @@ export type ProductDetail = {
     sku: string;
     salePrice: string | null;
     suggestedPrice: string | null;
+    distributorPrice: string | null;
     effectiveSalePrice: string;
+    effectiveDistributorPrice: string | null;
     isActive: boolean;
     images: Array<{ id: string; filename: string; downloadPath: string; variantId: string | null }>;
   }>;
@@ -43,9 +46,11 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
+  const isOwn = product.productType === "STANDARD";
   const headerDescription = [
     `${product.sku} · venta $${product.salePrice}`,
     product.suggestedPrice ? `sugerido $${product.suggestedPrice}` : "sin precio sugerido",
+    ...(isOwn && product.distributorPrice ? [`distribuidor $${product.distributorPrice}`] : []),
     product.category.name,
     product.productType === "CUSTOM" ? "Personalizado" : "Propio",
   ].join(" · ");
@@ -56,11 +61,13 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const salePriceRaw = String(form.get("salePrice") ?? "").trim();
+    const distributorPriceRaw = String(form.get("distributorPrice") ?? "").trim();
     setPending(true);
     const result = await mutate(`/api/v1/products/${product.id}/variants`, "POST", {
       name: form.get("name"),
       sku: form.get("sku"),
       salePrice: salePriceRaw === "" ? null : salePriceRaw,
+      ...(isOwn ? { distributorPrice: distributorPriceRaw === "" ? null : distributorPriceRaw } : {}),
     });
     setPending(false);
     if (!notifyResult(result, "Variante creada.")) return;
@@ -157,6 +164,7 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
                   <TableHead>Precio propio</TableHead>
                   <TableHead>Precio efectivo</TableHead>
                   <TableHead>Sugerido</TableHead>
+                  {isOwn ? <TableHead>Precio distribuidor</TableHead> : null}
                   <TableHead>Estado</TableHead>
                 </TableRow>
               </TableHeader>
@@ -168,6 +176,12 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
                     <TableCell>{variant.salePrice ?? "Heredado"}</TableCell>
                     <TableCell>${variant.effectiveSalePrice}</TableCell>
                     <TableCell>{variant.suggestedPrice ? `$${variant.suggestedPrice}` : "—"}</TableCell>
+                    {isOwn ? (
+                      <TableCell>
+                        {variant.effectiveDistributorPrice ? `$${variant.effectiveDistributorPrice}` : "—"}
+                        {variant.distributorPrice === null && variant.effectiveDistributorPrice ? " (heredado)" : ""}
+                      </TableCell>
+                    ) : null}
                     <TableCell>{variant.isActive ? "Activa" : "Inactiva"}</TableCell>
                   </TableRow>
                 ))}
@@ -186,6 +200,11 @@ export function ProductDetailAdmin({ product, canManage }: { product: ProductDet
               <Field label="Precio (vacío = hereda)">
                 <Input name="salePrice" type="number" min="0" step="0.01" />
               </Field>
+              {isOwn ? (
+                <Field label="Precio distribuidor (vacío = hereda)">
+                  <Input name="distributorPrice" type="number" min="0" step="0.01" />
+                </Field>
+              ) : null}
               <Button type="submit" disabled={pending}>
                 {pending ? "Guardando…" : "Crear variante"}
               </Button>

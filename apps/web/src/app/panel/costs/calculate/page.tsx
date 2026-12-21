@@ -2,7 +2,7 @@ import { CostCalculator } from "../../../../components/cost-calculator";
 import { apiGet, requireSession } from "../../../../lib/session";
 import { PermissionAlert } from "../../../../components/permission-alert";
 
-type Named = { id: string; name: string; variants?: Array<{ id: string; name: string }> };
+type Named = { id: string; name: string; productType?: string; variants?: Array<{ id: string; name: string }> };
 
 export default async function CalculatePage() {
   const session = await requireSession();
@@ -16,7 +16,11 @@ export default async function CalculatePage() {
   ]);
   return (
     <CostCalculator
-      products={(products?.products ?? []).map((product) => ({ id: product.id, name: product.name }))}
+      products={(products?.products ?? []).map((product) => ({
+        id: product.id,
+        name: product.name,
+        productType: product.productType ?? "",
+      }))}
       variants={(products?.products ?? []).flatMap((product) =>
         (product.variants ?? []).map((variant) => ({ id: variant.id, productId: product.id, name: variant.name })),
       )}

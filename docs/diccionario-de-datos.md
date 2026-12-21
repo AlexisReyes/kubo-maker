@@ -188,12 +188,13 @@ El nombre es único sin distinguir mayúsculas (índice único sobre `lower(name
 | sale_price | NUMERIC(14,2) | NOT NULL, >= 0 |
 | unit_cost | NUMERIC(14,2) | NULL, >= 0 |
 | suggested_price | NUMERIC(14,2) | NULL, >= 0 |
+| distributor_price | NUMERIC(14,2) | NULL, >= 0 |
 | product_type | VARCHAR(30) | NOT NULL |
 | is_active | BOOLEAN | DEFAULT TRUE |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
-`product_type`: STANDARD o CUSTOM. `characteristics` cubre RF-015. `unit_cost` es el costo unitario del producto; puede asignarse a mano o desde el cálculo de precios. `suggested_price` lo escribe solo el cálculo de costos; no sustituye a `sale_price`.
+`product_type`: STANDARD o CUSTOM. `characteristics` cubre RF-015. `unit_cost` es el costo unitario del producto; puede asignarse a mano o desde el cálculo de precios. `suggested_price` lo escribe solo el cálculo de costos; no sustituye a `sale_price`. `distributor_price` es el precio ofrecido a distribuidores; solo aplica a productos `STANDARD` (Propio), por defecto igual a `sale_price` al crear y propuesto como `suggested_price` desde el cálculo de precios. En productos `CUSTOM` es NULL.
 
 ### Tabla: product_variants
 
@@ -205,11 +206,12 @@ El nombre es único sin distinguir mayúsculas (índice único sobre `lower(name
 | sku | VARCHAR(100) | UNIQUE, NOT NULL |
 | sale_price | NUMERIC(14,2) | NULL, >= 0 |
 | suggested_price | NUMERIC(14,2) | NULL, >= 0 |
+| distributor_price | NUMERIC(14,2) | NULL, >= 0 |
 | is_active | BOOLEAN | DEFAULT TRUE |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
-La variante puede tener precio propio. Si `sale_price` es NULL, el precio efectivo es el del producto. El servicio rechaza un SKU ya usado en `products`.
+La variante puede tener precio propio. Si `sale_price` es NULL, el precio efectivo es el del producto. `distributor_price` sigue la misma herencia: si es NULL se usa el del producto; no se admite en variantes de productos `CUSTOM`. El servicio rechaza un SKU ya usado en `products`.
 
 ### Tabla: product_images
 

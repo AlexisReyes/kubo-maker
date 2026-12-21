@@ -20,6 +20,7 @@ import { mutate } from "@/lib/api";
 import { notifyResult } from "@/lib/notify";
 
 type Option = { id: string; name: string };
+type ProductOption = Option & { productType: string };
 type VariantOption = Option & { productId: string };
 
 type Calculation = {
@@ -45,7 +46,7 @@ export function CostCalculator({
   canSaveProfile,
   canUpdatePrice,
 }: {
-  products: Option[];
+  products: ProductOption[];
   variants: VariantOption[];
   materials: Option[];
   printers: Option[];
@@ -64,6 +65,7 @@ export function CostCalculator({
   const [priceDialogOpen, setPriceDialogOpen] = useState(false);
   const [editablePrice, setEditablePrice] = useState("");
   const [editableCost, setEditableCost] = useState("");
+  const [editableDistributorPrice, setEditableDistributorPrice] = useState("");
   const [pricePending, setPricePending] = useState(false);
   const rowKey = useRef(1);
   const [materialRows, setMaterialRows] = useState([{ key: "material-0", materialId: materials[0]?.id ?? "", weightG: "" }]);
@@ -103,11 +105,15 @@ export function CostCalculator({
   }
 
   const updatesUnitCost = Boolean(result?.productId) && !result?.variantId;
+  const offersDistributorPrice = products.some(
+    (product) => product.id === result?.productId && product.productType === "STANDARD",
+  );
 
   function openPriceDialog() {
     if (!result) return;
     setEditablePrice(result.calculation.suggestedPrice);
     setEditableCost(result.calculation.totalCost);
+    setEditableDistributorPrice(result.calculation.suggestedPrice);
     setPriceDialogOpen(true);
   }
 
@@ -123,6 +129,11 @@ export function CostCalculator({
       toast.error("El costo debe ser un número mayor o igual a 0 con hasta 2 decimales.");
       return;
     }
+    const nextDistributorPrice = editableDistributorPrice.trim();
+    if (offersDistributorPrice && nextDistributorPrice !== "" && !MONEY_PATTERN.test(nextDistributorPrice)) {
+      toast.error("El precio distribuidor debe ser un número mayor o igual a 0 con hasta 2 decimales.");
+      return;
+    }
     setPricePending(true);
     const endpoint = result.variantId
       ? `/api/v1/products/${result.productId}/variants/${result.variantId}`
@@ -130,10 +141,15 @@ export function CostCalculator({
     const response = await mutate(
       endpoint,
       "PATCH",
-      updatesUnitCost ? { salePrice: nextPrice, unitCost: nextCost === "" ? null : nextCost } : { salePrice: nextPrice },
+      {
+        salePrice: nextPrice,
+        ...(updatesUnitCost ? { unitCost: nextCost === "" ? null : nextCost } : {}),
+        ...(offersDistributorPrice ? { distributorPrice: nextDistributorPrice === "" ? null : nextDistributorPrice } : {}),
+      },
     );
     setPricePending(false);
-    if (!notifyResult(response, updatesUnitCost ? "Precio y costo actualizados." : "Precio de venta actualizado.")) {
+    const updatedLabel = updatesUnitCost ? "Precio y costo actualizados." : "Precio de venta actualizado.";
+    if (!notifyResult(response, offersDistributorPrice ? "Precios actualizados." : updatedLabel)) {
       return;
     }
     setResult({ ...result, salePrice: nextPrice });
@@ -144,7 +160,7 @@ export function CostCalculator({
     <section className="grid gap-4">
       <PageHeader
         title="Calcular precio"
-        description="El cálculo usa el FIFO y la tarifa vigente. El precio sugerido se guarda en el perfil; el precio de venta y el costo unitario solo cambian si confirmas la actualización."
+        description="El cálculo usa el FIFO y la tarifa vigente. El precio sugerido se guarda en el perfil; el precio de venta, el precio distribuidor y el costo unitario solo cambian si confirmas la actualización."
       />
 
       <Card>
@@ -341,6 +357,7 @@ export function CostCalculator({
               {updatesUnitCost
                 ? "El nuevo precio y el costo unitario aplican al producto a partir de hoy. No modifican cotizaciones ni pedidos ya creados."
                 : "El nuevo precio aplica a partir de hoy. No modifica cotizaciones ni pedidos ya creados."}
+              {offersDistributorPrice ? " El precio distribuidor propuesto es el precio sugerido." : ""}
             </DialogDescription>
           </DialogHeader>
           <Field label="Nuevo precio de venta">
@@ -352,6 +369,17 @@ export function CostCalculator({
               onChange={(event) => setEditablePrice(event.target.value)}
             />
           </Field>
+          {offersDistributorPrice ? (
+            <Field label="Nuevo precio distribuidor" hint="Vacío = sin precio distribuidor.">
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={editableDistributorPrice}
+                onChange={(event) => setEditableDistributorPrice(event.target.value)}
+              />
+            </Field>
+          ) : null}
           {updatesUnitCost ? (
             <Field label="Nuevo costo unitario">
               <Input

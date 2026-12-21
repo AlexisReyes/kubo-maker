@@ -491,3 +491,121 @@ test("category and product edits enforce permissions and uniqueness", async () =
   assert.equal(missingCategory.status, 400);
   assert.equal(missingCategory.payload.message, "Category does not exist.");
 });
+
+test("distributor price applies only to own products and variants inherit it", async () => {
+  const admin = await signIn(adminEmail, adminPassword);
+  assert.equal(admin.status, 200);
+
+  const category = await request("/api/v1/categories", {
+    method: "POST",
+    body: { name: "Distribuidores" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(category.status, 201, JSON.stringify(category.payload));
+
+  const defaulted = await request("/api/v1/products", {
+    method: "POST",
+    body: { categoryId: category.payload.id, name: "Propio", sku: "DIS-001", salePrice: 100, productType: "STANDARD" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(defaulted.status, 201, JSON.stringify(defaulted.payload));
+  assert.equal(defaulted.payload.distributorPrice, "100.00");
+
+  const explicit = await request("/api/v1/products", {
+    method: "POST",
+    body: {
+      categoryId: category.payload.id,
+      name: "Propio con precio",
+      sku: "DIS-002",
+      salePrice: 100,
+      distributorPrice: "70.00",
+      productType: "STANDARD",
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(explicit.status, 201, JSON.stringify(explicit.payload));
+  assert.equal(explicit.payload.distributorPrice, "70.00");
+
+  const custom = await request("/api/v1/products", {
+    method: "POST",
+    body: { categoryId: category.payload.id, name: "A medida", sku: "DIS-003", salePrice: 100, productType: "CUSTOM" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(custom.status, 201, JSON.stringify(custom.payload));
+  assert.equal(custom.payload.distributorPrice, null);
+
+  const customWithPrice = await request("/api/v1/products", {
+    method: "POST",
+    body: {
+      categoryId: category.payload.id,
+      name: "A medida 2",
+      sku: "DIS-004",
+      salePrice: 100,
+      distributorPrice: "70.00",
+      productType: "CUSTOM",
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(customWithPrice.status, 400, JSON.stringify(customWithPrice.payload));
+
+  const customPatch = await request(`/api/v1/products/${custom.payload.id}`, {
+    method: "PATCH",
+    body: { distributorPrice: "50.00" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(customPatch.status, 400, JSON.stringify(customPatch.payload));
+
+  const customVariant = await request(`/api/v1/products/${custom.payload.id}/variants`, {
+    method: "POST",
+    body: { name: "Rojo", sku: "DIS-003-R", distributorPrice: "50.00" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(customVariant.status, 400, JSON.stringify(customVariant.payload));
+
+  const inherited = await request(`/api/v1/products/${explicit.payload.id}/variants`, {
+    method: "POST",
+    body: { name: "Azul", sku: "DIS-002-A" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(inherited.status, 201, JSON.stringify(inherited.payload));
+  assert.equal(inherited.payload.distributorPrice, null);
+  assert.equal(inherited.payload.effectiveDistributorPrice, "70.00");
+
+  const own = await request(`/api/v1/products/${explicit.payload.id}/variants/${inherited.payload.id}`, {
+    method: "PATCH",
+    body: { salePrice: "95.00", distributorPrice: "60.00" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(own.status, 200, JSON.stringify(own.payload));
+  assert.equal(own.payload.distributorPrice, "60.00");
+  assert.equal(own.payload.effectiveDistributorPrice, "60.00");
+
+  const updated = await request(`/api/v1/products/${explicit.payload.id}`, {
+    method: "PATCH",
+    body: { salePrice: "110.00", distributorPrice: "80.00" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(updated.status, 200, JSON.stringify(updated.payload));
+  assert.equal(updated.payload.salePrice, "110.00");
+  assert.equal(updated.payload.distributorPrice, "80.00");
+
+  const toCustom = await request(`/api/v1/products/${explicit.payload.id}`, {
+    method: "PATCH",
+    body: { productType: "CUSTOM" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(toCustom.status, 200, JSON.stringify(toCustom.payload));
+  assert.equal(toCustom.payload.distributorPrice, null);
+  const customVariants = toCustom.payload.variants;
+  assert.equal(customVariants.length, 1);
+  assert.equal(customVariants[0].distributorPrice, null);
+  assert.equal(customVariants[0].effectiveDistributorPrice, null);
+
+  const backToOwn = await request(`/api/v1/products/${explicit.payload.id}`, {
+    method: "PATCH",
+    body: { productType: "STANDARD" },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(backToOwn.status, 200, JSON.stringify(backToOwn.payload));
+  assert.equal(backToOwn.payload.distributorPrice, "110.00");
+});

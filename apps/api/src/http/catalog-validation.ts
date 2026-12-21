@@ -134,6 +134,7 @@ export function parseCreateProduct(body: unknown): {
   sku: string;
   salePrice: string;
   unitCost: string | null;
+  distributorPrice: string | null;
   productType: ProductType;
 } {
   if (!isRecord(body)) {
@@ -147,6 +148,7 @@ export function parseCreateProduct(body: unknown): {
     sku: parseSku(body.sku),
     salePrice: parseMoney(body.salePrice, "Sale price"),
     unitCost: parseOptionalMoney(body.unitCost, "Unit cost") ?? null,
+    distributorPrice: parseOptionalMoney(body.distributorPrice, "Distributor price") ?? null,
     productType: parseProductType(body.productType),
   };
 }
@@ -159,6 +161,7 @@ export function parseUpdateProduct(body: unknown): {
   sku?: string;
   salePrice?: string;
   unitCost?: string | null;
+  distributorPrice?: string | null;
   productType?: ProductType;
 } {
   if (!isRecord(body)) {
@@ -172,6 +175,7 @@ export function parseUpdateProduct(body: unknown): {
     sku?: string;
     salePrice?: string;
     unitCost?: string | null;
+    distributorPrice?: string | null;
     productType?: ProductType;
   } = {};
   if ("categoryId" in body) changes.categoryId = parseUuid(body.categoryId, "Category");
@@ -186,6 +190,9 @@ export function parseUpdateProduct(body: unknown): {
   if ("sku" in body) changes.sku = parseSku(body.sku);
   if ("salePrice" in body) changes.salePrice = parseMoney(body.salePrice, "Sale price");
   if ("unitCost" in body) changes.unitCost = parseOptionalMoney(body.unitCost, "Unit cost") ?? null;
+  if ("distributorPrice" in body) {
+    changes.distributorPrice = parseOptionalMoney(body.distributorPrice, "Distributor price") ?? null;
+  }
   if ("productType" in body) changes.productType = parseProductType(body.productType);
   if (Object.keys(changes).length === 0) {
     throw apiError("bad_request", "validation", "No changes were provided.");
@@ -197,6 +204,7 @@ export function parseCreateVariant(body: unknown): {
   name: string;
   sku: string;
   salePrice: string | null;
+  distributorPrice: string | null;
 } {
   if (!isRecord(body)) {
     throw apiError("bad_request", "validation", "Variant data is invalid.");
@@ -205,6 +213,7 @@ export function parseCreateVariant(body: unknown): {
     name: parseRequiredString(body.name, "Variant name", 150),
     sku: parseSku(body.sku),
     salePrice: parseOptionalMoney(body.salePrice, "Sale price") ?? null,
+    distributorPrice: parseOptionalMoney(body.distributorPrice, "Distributor price") ?? null,
   };
 }
 
@@ -212,14 +221,23 @@ export function parseUpdateVariant(body: unknown): {
   name?: string;
   sku?: string;
   salePrice?: string | null;
+  distributorPrice?: string | null;
 } {
   if (!isRecord(body)) {
     throw apiError("bad_request", "validation", "Variant data is invalid.");
   }
-  const changes: { name?: string; sku?: string; salePrice?: string | null } = {};
+  const changes: {
+    name?: string;
+    sku?: string;
+    salePrice?: string | null;
+    distributorPrice?: string | null;
+  } = {};
   if ("name" in body) changes.name = parseRequiredString(body.name, "Variant name", 150);
   if ("sku" in body) changes.sku = parseSku(body.sku);
   if ("salePrice" in body) changes.salePrice = parseOptionalMoney(body.salePrice, "Sale price") ?? null;
+  if ("distributorPrice" in body) {
+    changes.distributorPrice = parseOptionalMoney(body.distributorPrice, "Distributor price") ?? null;
+  }
   if (Object.keys(changes).length === 0) {
     throw apiError("bad_request", "validation", "No changes were provided.");
   }

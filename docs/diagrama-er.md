@@ -149,6 +149,7 @@ erDiagram
         text characteristics
         decimal sale_price
         decimal unit_cost
+        decimal distributor_price
         string product_type
         boolean is_active
     }
@@ -159,6 +160,7 @@ erDiagram
         string sku
         string name
         decimal sale_price
+        decimal distributor_price
         boolean is_active
     }
 

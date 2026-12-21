@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import type { ProductType } from "@kubo-maker/shared";
+import { PRODUCT_TYPE_CUSTOM, type ProductType } from "@kubo-maker/shared";
 import { AuditService } from "../audit/audit.service";
 import { apiError } from "../http/api-error";
 import { PrismaService } from "../prisma/prisma.service";
@@ -21,6 +21,21 @@ import {
   type PublicProduct,
   type PublicVariant,
 } from "./catalog-views";
+
+function distributorPriceNotAllowed() {
+  return apiError("bad_request", "validation", "Distributor price applies only to own products.");
+}
+
+function resolveDistributorPriceUpdate(
+  existing: { productType: string; salePrice: Prisma.Decimal; distributorPrice: Prisma.Decimal | null },
+  changes: { salePrice?: string; distributorPrice?: string | null },
+  nextType: string,
+): Prisma.Decimal | string | null | undefined {
+  if (nextType === PRODUCT_TYPE_CUSTOM) return null;
+  if (changes.distributorPrice !== undefined) return changes.distributorPrice;
+  if (existing.productType === PRODUCT_TYPE_CUSTOM) return changes.salePrice ?? existing.salePrice;
+  return undefined;
+}
 
 const productInclude = {
   category: { select: { id: true, name: true } },
@@ -96,9 +111,13 @@ export class ProductsService {
       sku: string;
       salePrice: string;
       unitCost: string | null;
+      distributorPrice: string | null;
       productType: ProductType;
     },
   ): Promise<PublicProduct> {
+    if (input.productType === PRODUCT_TYPE_CUSTOM && input.distributorPrice !== null) {
+      throw distributorPriceNotAllowed();
+    }
     await this.assertCategory(input.categoryId);
     await this.assertSkuAvailable(input.sku);
     return this.prisma.client.$transaction(async (tx) => {
@@ -111,6 +130,8 @@ export class ProductsService {
           sku: input.sku,
           salePrice: input.salePrice,
           unitCost: input.unitCost,
+          distributorPrice:
+            input.productType === PRODUCT_TYPE_CUSTOM ? null : (input.distributorPrice ?? input.salePrice),
           productType: input.productType,
         },
         include: productInclude,
@@ -138,6 +159,7 @@ export class ProductsService {
       sku?: string;
       salePrice?: string;
       unitCost?: string | null;
+      distributorPrice?: string | null;
       productType?: ProductType;
     },
   ): Promise<PublicProduct> {
@@ -155,6 +177,13 @@ export class ProductsService {
       if (!existing) {
         throw apiError("not_found", "not_found", "Product does not exist.");
       }
+      const nextType = changes.productType ?? existing.productType;
+      if (nextType === PRODUCT_TYPE_CUSTOM && changes.distributorPrice != null) {
+        throw distributorPriceNotAllowed();
+      }
+      if (nextType === PRODUCT_TYPE_CUSTOM && existing.productType !== PRODUCT_TYPE_CUSTOM) {
+        await tx.productVariant.updateMany({ where: { productId }, data: { distributorPrice: null } });
+      }
       const product = await tx.product.update({
         where: { id: productId },
         data: {
@@ -165,6 +194,7 @@ export class ProductsService {
           sku: changes.sku,
           salePrice: changes.salePrice,
           unitCost: changes.unitCost,
+          distributorPrice: resolveDistributorPriceUpdate(existing, changes, nextType),
           productType: changes.productType,
         },
         include: productInclude,
@@ -212,7 +242,7 @@ export class ProductsService {
   async createVariant(
     actor: AuthenticatedUser,
     productId: string,
-    input: { name: string; sku: string; salePrice: string | null },
+    input: { name: string; sku: string; salePrice: string | null; distributorPrice: string | null },
   ): Promise<PublicVariant> {
     await this.assertSkuAvailable(input.sku);
     return this.prisma.client.$transaction(async (tx) => {
@@ -220,16 +250,20 @@ export class ProductsService {
       if (!product) {
         throw apiError("not_found", "not_found", "Product does not exist.");
       }
+      if (product.productType === PRODUCT_TYPE_CUSTOM && input.distributorPrice !== null) {
+        throw distributorPriceNotAllowed();
+      }
       const variant = await tx.productVariant.create({
         data: {
           productId,
           name: input.name,
           sku: input.sku,
           salePrice: input.salePrice,
+          distributorPrice: input.distributorPrice,
         },
         include: { images: true },
       });
-      const presented = presentVariant(variant, product.salePrice);
+      const presented = presentVariant(variant, product);
       await this.audit.record(tx, {
         userId: actor.id,
         action: "product_variant.created",
@@ -245,7 +279,7 @@ export class ProductsService {
     actor: AuthenticatedUser,
     productId: string,
     variantId: string,
-    changes: { name?: string; sku?: string; salePrice?: string | null },
+    changes: { name?: string; sku?: string; salePrice?: string | null; distributorPrice?: string | null },
   ): Promise<PublicVariant> {
     if (changes.sku) {
       await this.assertSkuAvailable(changes.sku, { excludeVariantId: variantId });
@@ -258,22 +292,26 @@ export class ProductsService {
       if (!existing) {
         throw apiError("not_found", "not_found", "Variant does not exist.");
       }
+      if (existing.product.productType === PRODUCT_TYPE_CUSTOM && changes.distributorPrice != null) {
+        throw distributorPriceNotAllowed();
+      }
       const variant = await tx.productVariant.update({
         where: { id: variantId },
         data: {
           name: changes.name,
           sku: changes.sku,
           salePrice: changes.salePrice,
+          distributorPrice: changes.distributorPrice,
         },
         include: { images: true },
       });
-      const presented = presentVariant(variant, existing.product.salePrice);
+      const presented = presentVariant(variant, existing.product);
       await this.audit.record(tx, {
         userId: actor.id,
         action: "product_variant.updated",
         entityType: "product_variant",
         entityId: variant.id,
-        previousData: presentVariant(existing, existing.product.salePrice),
+        previousData: presentVariant(existing, existing.product),
         newData: presented,
       });
       return presented;
@@ -299,13 +337,13 @@ export class ProductsService {
         data: { isActive },
         include: { images: true },
       });
-      const presented = presentVariant(variant, existing.product.salePrice);
+      const presented = presentVariant(variant, existing.product);
       await this.audit.record(tx, {
         userId: actor.id,
         action: isActive ? "product_variant.activated" : "product_variant.deactivated",
         entityType: "product_variant",
         entityId: variant.id,
-        previousData: presentVariant(existing, existing.product.salePrice),
+        previousData: presentVariant(existing, existing.product),
         newData: presented,
       });
       return presented;
