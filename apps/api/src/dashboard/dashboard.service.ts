@@ -7,6 +7,7 @@ import {
   MAINTENANCE_STATUS_OVERDUE,
   MAINTENANCE_STATUS_SOON,
   MOVEMENT_PURCHASE,
+  ORDER_STATUS_COMPLETED,
   ORDER_STATUS_OPEN,
   buildDashboardSeries,
   calculateOrderBalance,
@@ -120,7 +121,7 @@ export class DashboardService {
 
   private async pendingOrders() {
     const orders = await this.prisma.client.order.findMany({
-      where: { status: ORDER_STATUS_OPEN },
+      where: { status: { in: [ORDER_STATUS_OPEN, ORDER_STATUS_COMPLETED] } },
       include: { payments: { select: { amount: true } }, customer: { select: { name: true } } },
       orderBy: { createdAt: "asc" },
     });

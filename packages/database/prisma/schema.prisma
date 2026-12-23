@@ -506,7 +506,7 @@ model Order {
   total            Decimal     @db.Decimal(14, 2)
   deliveryName     String      @map("delivery_name") @db.VarChar(200)
   deliveryPhone    String?     @map("delivery_phone") @db.VarChar(30)
-  deliveryAddress  Json        @map("delivery_address")
+  deliveryAddress  Json?       @map("delivery_address")
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
   customer         Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)

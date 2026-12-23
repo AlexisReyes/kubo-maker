@@ -1,9 +1,11 @@
 "use client";
 
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -18,10 +20,22 @@ export type OrderSummary = {
   createdAt: string;
 };
 
-export function OrdersAdmin({ orders }: { orders: OrderSummary[] }) {
+export function OrdersAdmin({ orders, canCreate }: { orders: OrderSummary[]; canCreate: boolean }) {
   return (
     <section className="grid gap-4">
-      <PageHeader title="Pedidos" />
+      <PageHeader
+        title="Pedidos"
+        actions={
+          canCreate ? (
+            <Button asChild>
+              <Link href="/panel/orders/new">
+                <PlusIcon />
+                Venta directa
+              </Link>
+            </Button>
+          ) : null
+        }
+      />
       {orders.length === 0 ? (
         <EmptyState message="No hay pedidos todavía." />
       ) : (

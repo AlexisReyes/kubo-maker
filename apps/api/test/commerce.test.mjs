@@ -429,3 +429,291 @@ test("quotes, PDF, conversion, payments, history, and permissions", async () => 
   const folios = [first.payload.folio, second.payload.folio].sort();
   assert.deepEqual(folios, ["COT-000002", "COT-000003"]);
 });
+
+function directItem(productId, unitPrice = "80.00") {
+  return {
+    productId,
+    variantId: null,
+    description: "Llavero mostrador",
+    quantity: "1",
+    unitPrice,
+  };
+}
+
+function directDelivery() {
+  return {
+    deliveryName: "Cliente Directo",
+    deliveryPhone: "555",
+    deliveryAddress: {
+      line1: "Calle 2",
+      line2: null,
+      city: "CDMX",
+      state: "CDMX",
+      postalCode: "01000",
+      notes: null,
+    },
+  };
+}
+
+function directPayment(method, amount, paidAt = "2026-11-02T18:00:00.000Z") {
+  return {
+    paymentMethod: method,
+    amount,
+    paidAt,
+    reference: method === "CASH" ? null : `${method}-1`,
+    notes: null,
+  };
+}
+
+test("direct orders without a quote", async () => {
+  const admin = await signIn(adminEmail, adminPassword);
+  assert.equal(admin.status, 200);
+  const sales = await signIn("sales-commerce@kubo.test", "role-password");
+  assert.equal(sales.status, 200);
+  const production = await signIn("prod-commerce@kubo.test", "role-password");
+  assert.equal(production.status, 200);
+
+  const customer = await request("/api/v1/customers", {
+    method: "POST",
+    body: { name: "Cliente Directo", phone: "555", email: null, notes: null },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(customer.status, 201, JSON.stringify(customer.payload));
+  const product = await prisma.product.findFirst({ where: { sku: "LLA-001" } });
+  assert.ok(product);
+
+  for (const method of ["CASH", "BANK_TRANSFER", "CARD"]) {
+    const created = await request("/api/v1/orders", {
+      method: "POST",
+      body: {
+        customerId: customer.payload.id,
+        status: "COMPLETED",
+        items: [directItem(product.id)],
+        delivery: null,
+        payment: directPayment(method, "80.00"),
+      },
+      ...(await authorized(sales.cookies)),
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.payload));
+    assert.match(created.payload.folio, /^PED-/);
+    assert.equal(created.payload.quoteId, null);
+    assert.equal(created.payload.status, "COMPLETED");
+    assert.equal(created.payload.deliveryAddress, null);
+    assert.equal(created.payload.deliveryName, "Cliente Directo");
+    assert.equal(created.payload.balance, "0.00");
+    assert.equal(created.payload.payments[0].paymentMethod, method);
+    const audit = await prisma.auditLog.findFirst({
+      where: { action: "order.direct_created", entityId: created.payload.id },
+    });
+    assert.ok(audit);
+  }
+
+  const partial = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "COMPLETED",
+      items: [directItem(product.id, "100.00")],
+      delivery: null,
+      payment: directPayment("CASH", "40.00"),
+    },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(partial.status, 201, JSON.stringify(partial.payload));
+  assert.equal(partial.payload.balance, "60.00");
+  assert.equal(partial.payload.paymentCoverage, "PARTIAL");
+
+  const settled = await request("/api/v1/payments", {
+    method: "POST",
+    body: {
+      orderId: partial.payload.id,
+      paymentMethod: "CARD",
+      amount: "60.00",
+      paidAt: "2026-11-03T18:00:00.000Z",
+      reference: "CARD-2",
+      notes: null,
+    },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(settled.status, 201, JSON.stringify(settled.payload));
+  assert.equal(settled.payload.order.balance, "0.00");
+  assert.equal(settled.payload.order.payments.length, 2);
+
+  const costCountBeforeCustom = await prisma.costCalculation.count();
+  const custom = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "COMPLETED",
+      items: [
+        {
+          productId: null,
+          variantId: null,
+          description: "Reparación",
+          quantity: "1",
+          unitPrice: "150.00",
+        },
+      ],
+      delivery: null,
+      payment: directPayment("BANK_TRANSFER", "150.00"),
+    },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(custom.status, 201, JSON.stringify(custom.payload));
+  assert.equal(custom.payload.items[0].isCustom, true);
+  assert.equal(custom.payload.items[0].productId, null);
+  assert.equal(await prisma.costCalculation.count(), costCountBeforeCustom);
+  assert.equal(custom.payload.total, "150.00");
+
+  const pendingPaid = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "OPEN",
+      items: [directItem(product.id, "90.00")],
+      delivery: directDelivery(),
+      payment: directPayment("CASH", "30.00"),
+    },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(pendingPaid.status, 201, JSON.stringify(pendingPaid.payload));
+  assert.equal(pendingPaid.payload.status, "OPEN");
+  assert.equal(pendingPaid.payload.quoteId, null);
+  assert.equal(pendingPaid.payload.deliveryAddress.line1, "Calle 2");
+  assert.equal(pendingPaid.payload.balance, "60.00");
+
+  const pendingUnpaid = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "OPEN",
+      items: [directItem(product.id, "70.00")],
+      delivery: directDelivery(),
+      payment: null,
+    },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(pendingUnpaid.status, 201, JSON.stringify(pendingUnpaid.payload));
+  assert.equal(pendingUnpaid.payload.status, "OPEN");
+  assert.equal(pendingUnpaid.payload.balance, "70.00");
+  assert.equal(pendingUnpaid.payload.payments.length, 0);
+
+  const beforeReject = await prisma.order.count();
+  const deliveredWithoutPayment = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "COMPLETED",
+      items: [directItem(product.id)],
+      delivery: null,
+      payment: null,
+    },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(deliveredWithoutPayment.status, 400);
+  const pendingWithoutAddress = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "OPEN",
+      items: [directItem(product.id)],
+      delivery: null,
+      payment: null,
+    },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(pendingWithoutAddress.status, 400);
+  const overpay = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "COMPLETED",
+      items: [directItem(product.id, "50.00")],
+      delivery: null,
+      payment: directPayment("CASH", "50.01"),
+    },
+    ...(await authorized(sales.cookies)),
+  });
+  assert.equal(overpay.status, 400);
+  assert.equal(await prisma.order.count(), beforeReject);
+
+  const productionDenied = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "OPEN",
+      items: [directItem(product.id)],
+      delivery: directDelivery(),
+      payment: null,
+    },
+    ...(await authorized(production.cookies)),
+  });
+  assert.equal(productionDenied.status, 403);
+  assert.equal(await prisma.order.count(), beforeReject);
+
+  const quotePermission = await prisma.permission.findUnique({ where: { key: "quotes.manage" } });
+  assert.ok(quotePermission);
+  const quotesOnlyRole = await prisma.role.create({
+    data: { name: "Solo cotizaciones", description: "quotes.manage" },
+  });
+  await prisma.rolePermission.create({
+    data: { roleId: quotesOnlyRole.id, permissionId: quotePermission.id },
+  });
+  const quotesOnlyCreated = await request("/api/v1/users", {
+    method: "POST",
+    body: {
+      name: "Solo cotizaciones",
+      email: "quotes-only-commerce@kubo.test",
+      password: "role-password",
+      roleId: quotesOnlyRole.id,
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(quotesOnlyCreated.status, 201, JSON.stringify(quotesOnlyCreated.payload));
+  const quotesOnly = await signIn("quotes-only-commerce@kubo.test", "role-password");
+  assert.equal(quotesOnly.status, 200);
+  const paymentDenied = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "COMPLETED",
+      items: [directItem(product.id)],
+      delivery: null,
+      payment: directPayment("CASH", "80.00"),
+    },
+    ...(await authorized(quotesOnly.cookies)),
+  });
+  assert.equal(paymentDenied.status, 403);
+  assert.equal(await prisma.order.count(), beforeReject);
+  const pendingWithoutPaymentPermission = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.payload.id,
+      status: "OPEN",
+      items: [directItem(product.id, "55.00")],
+      delivery: directDelivery(),
+      payment: null,
+    },
+    ...(await authorized(quotesOnly.cookies)),
+  });
+  assert.equal(pendingWithoutPaymentPermission.status, 201, JSON.stringify(pendingWithoutPaymentPermission.payload));
+
+  const eligible = await request("/api/v1/production/eligible-orders", { cookies: admin.cookies });
+  assert.equal(eligible.status, 200, JSON.stringify(eligible.payload));
+  assert.equal(
+    eligible.payload.orders.some((item) => item.id === partial.payload.id),
+    false,
+  );
+  assert.equal(
+    eligible.payload.orders.some((item) => item.id === pendingUnpaid.payload.id),
+    true,
+  );
+  const ready = await request("/api/v1/deliveries/ready", { cookies: admin.cookies });
+  assert.equal(ready.status, 200, JSON.stringify(ready.payload));
+  assert.equal(
+    ready.payload.orders.some((item) => item.id === partial.payload.id),
+    false,
+  );
+  const itemIds = partial.payload.items.map((item) => item.id);
+  assert.equal(await prisma.finishedInventoryMovement.count({ where: { orderItemId: { in: itemIds } } }), 0);
+});

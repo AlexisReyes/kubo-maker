@@ -12,7 +12,7 @@ export default async function OrdersPage() {
   if (!payload) {
     return <PermissionAlert message="No se pudieron cargar los pedidos." />;
   }
-  return (
-    <OrdersAdmin orders={payload.orders} />
-  );
+  const canCreate =
+    session.permissions.includes("quotes.manage") && session.permissions.includes("payments.manage");
+  return <OrdersAdmin orders={payload.orders} canCreate={canCreate} />;
 }

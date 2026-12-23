@@ -497,11 +497,11 @@ Estados: `DRAFT`, `SENT`, `ACCEPTED`, `REJECTED`, `EXPIRED`. Solo `DRAFT` se edi
 | total | NUMERIC(14,2) | NOT NULL |
 | delivery_name | VARCHAR(200) | NOT NULL |
 | delivery_phone | VARCHAR(30) | NULL |
-| delivery_address | JSONB | NOT NULL |
+| delivery_address | JSONB | NULL |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
-Estado de esta fase: `OPEN`. `quote_id` es único cuando no es nulo (índice único parcial). La dirección de entrega es fotografía histórica (`line1`, `line2`, `city`, `state`, `postalCode`, `notes`). El saldo no se almacena; se deriva de los pagos.
+Estados: `OPEN` y `COMPLETED`. `quote_id` es único cuando no es nulo (índice único parcial). Un pedido sin `quote_id` es una venta directa. La dirección de entrega es fotografía histórica (`line1`, `line2`, `city`, `state`, `postalCode`, `notes`) y puede quedar vacía cuando la venta ya se entregó. El saldo no se almacena; se deriva de los pagos.
 
 ### Tabla: order_items
 
@@ -760,10 +760,11 @@ Crear índices para:
 
 ## 14. Aspectos pendientes de definición técnica
 
-- Venta directa sin cotización previa.
 - Política de pedidos y trabajos cancelados en el MVP.
 
 Resuelto en la fase 4: descuentos por partida y documento sin prorrateo; PDF local en `KUBO_STORAGE_DIR`; zona `KUBO_BUSINESS_TIMEZONE`; folios `COT-/PED-` vía `document_sequences`.
+
+Resuelto después: venta directa sin cotización previa, con pedido `COMPLETED` o `OPEN` y pago opcional solo si queda pendiente.
 
 
 

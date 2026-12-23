@@ -1,5 +1,7 @@
 import {
   DISCOUNT_TYPES,
+  ORDER_STATUS_COMPLETED,
+  ORDER_STATUS_OPEN,
   PAYMENT_METHODS,
   QUOTE_STATUSES,
   type DiscountType,
@@ -165,20 +167,105 @@ export function parseConvertQuote(body: unknown): {
   };
 }
 
-export function parseCreatePayment(body: unknown): {
-  orderId: string;
+export type PaymentFields = {
   paymentMethod: PaymentMethod;
   amount: string;
   paidAt: string;
   reference: string | null;
   notes: string | null;
+};
+
+export function parseCreatePayment(body: unknown): PaymentFields & { orderId: string } {
+  if (!isRecord(body)) throw apiError("bad_request", "validation", "Payment data is invalid.");
+  return {
+    orderId: parseUuid(body.orderId, "Order"),
+    ...parsePaymentFields(body),
+  };
+}
+
+export type DirectOrderItemBody = {
+  productId: string | null;
+  variantId: string | null;
+  description: string;
+  quantity: string;
+  unitPrice: string;
+  isCustom: boolean;
+};
+
+export type DirectOrderBody = {
+  customerId: string;
+  status: typeof ORDER_STATUS_OPEN | typeof ORDER_STATUS_COMPLETED;
+  items: DirectOrderItemBody[];
+  delivery: {
+    deliveryName: string;
+    deliveryPhone: string | null;
+    deliveryAddress: DeliveryAddressBody;
+  } | null;
+  payment: PaymentFields | null;
+};
+
+export function parseDirectOrder(body: unknown): DirectOrderBody {
+  if (!isRecord(body)) throw apiError("bad_request", "validation", "Order data is invalid.");
+  if (body.status !== ORDER_STATUS_OPEN && body.status !== ORDER_STATUS_COMPLETED) {
+    throw apiError("bad_request", "validation", "Order status is invalid.");
+  }
+  if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 50) {
+    throw apiError("bad_request", "validation", "Order items are invalid.");
+  }
+  const status = body.status;
+  const delivery = body.delivery === undefined || body.delivery === null ? null : parseDelivery(body.delivery);
+  const payment = body.payment === undefined || body.payment === null ? null : parsePaymentFields(body.payment);
+  if (status === ORDER_STATUS_COMPLETED && !payment) {
+    throw apiError("bad_request", "validation", "A delivered sale requires a payment.");
+  }
+  if (status === ORDER_STATUS_OPEN && !delivery) {
+    throw apiError("bad_request", "validation", "A pending sale requires delivery data.");
+  }
+  return {
+    customerId: parseUuid(body.customerId, "Customer"),
+    status,
+    items: body.items.map(parseDirectOrderItem),
+    delivery: status === ORDER_STATUS_COMPLETED ? null : delivery,
+    payment,
+  };
+}
+
+function parseDirectOrderItem(body: unknown): DirectOrderItemBody {
+  if (!isRecord(body)) throw apiError("bad_request", "validation", "Order item is invalid.");
+  const productId =
+    body.productId === undefined || body.productId === null || body.productId === ""
+      ? null
+      : parseUuid(body.productId, "Product");
+  const variantId =
+    body.variantId === undefined || body.variantId === null || body.variantId === ""
+      ? null
+      : parseUuid(body.variantId, "Variant");
+  const isCustom = !productId && !variantId;
+  return {
+    productId,
+    variantId,
+    description: parseRequiredString(body.description, "Description", 2000),
+    quantity: parseScaledDecimal(body.quantity, "Quantity", 4, { integerDigits: 10 }),
+    unitPrice: parseScaledDecimal(body.unitPrice, "Unit price", 2, { allowZero: true, integerDigits: 12 }),
+    isCustom,
+  };
+}
+
+function parseDelivery(body: unknown): {
+  deliveryName: string;
+  deliveryPhone: string | null;
+  deliveryAddress: DeliveryAddressBody;
 } {
+  if (!isRecord(body)) throw apiError("bad_request", "validation", "Delivery data is invalid.");
+  return parseConvertQuote(body);
+}
+
+function parsePaymentFields(body: unknown): PaymentFields {
   if (!isRecord(body)) throw apiError("bad_request", "validation", "Payment data is invalid.");
   if (typeof body.paymentMethod !== "string" || !(PAYMENT_METHODS as readonly string[]).includes(body.paymentMethod)) {
     throw apiError("bad_request", "validation", "Payment method is invalid.");
   }
   return {
-    orderId: parseUuid(body.orderId, "Order"),
     paymentMethod: body.paymentMethod as PaymentMethod,
     amount: parseScaledDecimal(body.amount, "Amount", 2, { integerDigits: 12 }),
     paidAt: parseRequiredTimestamp(body.paidAt),

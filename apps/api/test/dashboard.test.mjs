@@ -537,3 +537,59 @@ test("dashboard series, expense audit, list thresholds, and permission blocks", 
   assert.deepEqual(withOlderSale.payload.metrics, { sales: "210.00", expenses: "600.00", profit: "-390.00" });
   assert.equal(withOlderSale.payload.series.length, 30);
 });
+
+test("direct completed sale counts income by paidAt and keeps unpaid balance pending", async () => {
+  const admin = await signIn(adminEmail, adminPassword);
+  assert.equal(admin.status, 200);
+  const customer = await prisma.customer.findFirst({ where: { name: "Cliente Panel" } });
+  const product = await prisma.product.findFirst({ where: { sku: "LLA-001" } });
+  assert.ok(customer);
+  assert.ok(product);
+
+  const before = await request("/api/v1/dashboard?days=7", { cookies: admin.cookies });
+  assert.equal(before.status, 200, JSON.stringify(before.payload));
+  const paidAt = shiftBusinessInstant(-3);
+  const paidDate = businessDate(new Date(paidAt));
+  const created = await request("/api/v1/orders", {
+    method: "POST",
+    body: {
+      customerId: customer.id,
+      status: "COMPLETED",
+      items: [
+        {
+          productId: product.id,
+          variantId: null,
+          description: "Venta previa",
+          quantity: "1",
+          unitPrice: "80.00",
+        },
+      ],
+      delivery: null,
+      payment: {
+        paymentMethod: "CASH",
+        amount: "30.00",
+        paidAt,
+        reference: null,
+        notes: null,
+      },
+    },
+    ...(await authorized(admin.cookies)),
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.payload));
+  assert.equal(created.payload.balance, "50.00");
+
+  const after = await request("/api/v1/dashboard?days=7", { cookies: admin.cookies });
+  assert.equal(after.status, 200, JSON.stringify(after.payload));
+  const beforeSales = Number(before.payload.metrics.sales);
+  const afterSales = Number(after.payload.metrics.sales);
+  assert.equal((afterSales - beforeSales).toFixed(2), "30.00");
+  const dayBefore = before.payload.series.find((item) => item.date === paidDate);
+  const dayAfter = after.payload.series.find((item) => item.date === paidDate);
+  assert.ok(dayBefore);
+  assert.ok(dayAfter);
+  assert.equal((Number(dayAfter.sales) - Number(dayBefore.sales)).toFixed(2), "30.00");
+  assert.equal(
+    after.payload.pendingOrders.items.some((item) => item.folio === created.payload.folio && item.balance === "50.00"),
+    true,
+  );
+});

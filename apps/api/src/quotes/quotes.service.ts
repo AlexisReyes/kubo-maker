@@ -1,13 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
-  CostingError,
   PERMISSION_DISCOUNTS_APPLY,
   QUOTE_STATUS_ACCEPTED,
   QUOTE_STATUS_DRAFT,
   QUOTE_STATUS_EXPIRED,
   QUOTE_STATUS_SENT,
-  calculateDocumentTotals,
   canTransitionQuote,
   hasPermission,
   type QuoteStatus,
@@ -15,6 +13,7 @@ import {
 import { AuditService } from "../audit/audit.service";
 import { businessCalendarDate } from "../commerce/business-time";
 import { nextDocumentFolio } from "../commerce/document-folio";
+import { assertActiveCustomer, documentTotalsOrThrow, resolveDocumentLine } from "../commerce/document-lines";
 import { CostsService } from "../costs/costs.service";
 import { apiError } from "../http/api-error";
 import {
@@ -88,9 +87,9 @@ export class QuotesService {
   }): Promise<QuoteView> {
     this.assertDiscountPermission(actor, input);
     return this.prisma.client.$transaction(async (tx) => {
-      await this.assertCustomer(tx, input.customerId);
+      await assertActiveCustomer(tx, input.customerId);
       const prepared = await this.prepareItems(tx, input.items);
-      const totals = this.totalsOrThrow(prepared.lineInputs, input.discount);
+      const totals = documentTotalsOrThrow(prepared.lineInputs, input.discount);
       const folio = await nextDocumentFolio(tx, "quotes");
       const quote = await tx.quote.create({
         data: {
@@ -147,9 +146,9 @@ export class QuotesService {
       if (existing.status !== QUOTE_STATUS_DRAFT) {
         throw apiError("conflict", "quote_not_editable", "Only draft quotes can be edited.");
       }
-      await this.assertCustomer(tx, input.customerId);
+      await assertActiveCustomer(tx, input.customerId);
       const prepared = await this.prepareItems(tx, input.items);
-      const totals = this.totalsOrThrow(prepared.lineInputs, input.discount);
+      const totals = documentTotalsOrThrow(prepared.lineInputs, input.discount);
       await tx.quoteItem.deleteMany({ where: { quoteId } });
       const quote = await tx.quote.update({
         where: { id: quoteId },
@@ -382,45 +381,16 @@ export class QuotesService {
     }
   }
 
-  private async assertCustomer(tx: Tx, customerId: string) {
-    const customer = await tx.customer.findUnique({ where: { id: customerId } });
-    if (!customer?.isActive) {
-      throw apiError("not_found", "not_found", "Customer does not exist.");
-    }
-  }
-
   private async prepareItems(tx: Tx, items: QuoteItemBody[]) {
     const rows = [];
     const lineInputs = [];
     for (const item of items) {
-      let skuSnapshot: string | null = null;
-      let description = item.description;
-      if (item.variantId) {
-        const variant = await tx.productVariant.findUnique({
-          where: { id: item.variantId },
-          include: { product: true },
-        });
-        if (!variant?.isActive || !variant.product.isActive) {
-          throw apiError("not_found", "not_found", "Variant does not exist.");
-        }
-        if (item.productId && item.productId !== variant.productId) {
-          throw apiError("bad_request", "validation", "Variant does not belong to the product.");
-        }
-        skuSnapshot = variant.sku;
-        if (!description) description = `${variant.product.name} — ${variant.name}`;
-      } else if (item.productId) {
-        const product = await tx.product.findUnique({ where: { id: item.productId } });
-        if (!product?.isActive) {
-          throw apiError("not_found", "not_found", "Product does not exist.");
-        }
-        skuSnapshot = product.sku;
-        if (!description) description = product.name;
-      }
+      const resolved = await resolveDocumentLine(tx, item);
       rows.push({
         productId: item.productId,
         variantId: item.variantId,
-        description,
-        skuSnapshot,
+        description: resolved.description,
+        skuSnapshot: resolved.skuSnapshot,
         quantity: decimal(item.quantity),
         unitPrice: decimal(item.unitPrice),
         discountType: item.discount.type,
@@ -444,20 +414,6 @@ export class QuotesService {
       });
     }
     return { rows, lineInputs };
-  }
-
-  private totalsOrThrow(
-    lines: Array<{ quantity: string; unitPrice: string; discount: DiscountBody }>,
-    documentDiscount: DiscountBody,
-  ) {
-    try {
-      return calculateDocumentTotals(lines, documentDiscount);
-    } catch (error) {
-      if (error instanceof CostingError) {
-        throw apiError("bad_request", error.code, error.message);
-      }
-      throw error;
-    }
   }
 
   private async snapshotCosts(

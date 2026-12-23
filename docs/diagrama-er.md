@@ -477,8 +477,8 @@ Infraestructura	Docker
 
 5. Aspectos pendientes de cerrar en el modelo
 1. Inventario terminado: resuelto en la fase 6 con movimientos. La cantidad apartada lleva `order_item_id`; la existencia libre lo deja nulo y exige producto. La entrega descuenta primero lo apartado.
-2. Ventas directas: falta definir si se podrán registrar ventas sin cotización previa.
-3. Direcciones de entrega: resuelto en fase 4 como fotografía en el pedido (`delivery_name`, `delivery_phone`, `delivery_address`).
+2. Ventas directas: resuelto. Se registra un pedido sin cotización, `COMPLETED` si ya se entregó o `OPEN` si sigue pendiente.
+3. Direcciones de entrega: resuelto en fase 4 como fotografía en el pedido (`delivery_name`, `delivery_phone`, `delivery_address`). En una venta ya entregada la dirección puede quedar vacía.
 4. Historial de estados: cotizaciones y pedidos usan `audit_logs`; pagos son inmutables; producción conserva su historial propio.
 
 

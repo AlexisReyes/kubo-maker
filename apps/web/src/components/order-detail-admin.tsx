@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mutate } from "@/lib/api";
 import { notifyResult } from "@/lib/notify";
+import { PAYMENT_METHOD_OPTIONS } from "@/lib/payment-methods";
 
 export type OrderDetail = {
   id: string;
@@ -38,7 +39,7 @@ export type OrderDetail = {
     state: string;
     postalCode: string | null;
     notes: string | null;
-  };
+  } | null;
   items: Array<{
     id: string;
     descriptionSnapshot: string;
@@ -106,14 +107,20 @@ export function OrderDetailAdmin({
                 {order.quoteFolio ?? order.quoteId}
               </Link>
             </p>
-          ) : null}
-          <p>
-            Entrega: {order.deliveryName}
-            {order.deliveryPhone ? ` · ${order.deliveryPhone}` : ""}. {order.deliveryAddress.line1}
-            {order.deliveryAddress.line2 ? `, ${order.deliveryAddress.line2}` : ""},{" "}
-            {order.deliveryAddress.city}, {order.deliveryAddress.state}
-            {order.deliveryAddress.postalCode ? ` ${order.deliveryAddress.postalCode}` : ""}.
-          </p>
+          ) : (
+            <p>Venta directa</p>
+          )}
+          {order.deliveryAddress ? (
+            <p>
+              Entrega: {order.deliveryName}
+              {order.deliveryPhone ? ` · ${order.deliveryPhone}` : ""}. {order.deliveryAddress.line1}
+              {order.deliveryAddress.line2 ? `, ${order.deliveryAddress.line2}` : ""},{" "}
+              {order.deliveryAddress.city}, {order.deliveryAddress.state}
+              {order.deliveryAddress.postalCode ? ` ${order.deliveryAddress.postalCode}` : ""}.
+            </p>
+          ) : (
+            <p>Entrega: ya entregada.</p>
+          )}
         </CardContent>
       </Card>
 
@@ -189,11 +196,7 @@ export function OrderDetailAdmin({
                   name="paymentMethod"
                   required
                   defaultValue="CASH"
-                  options={[
-                    { value: "CASH", label: "Efectivo" },
-                    { value: "BANK_TRANSFER", label: "Transferencia" },
-                    { value: "CARD", label: "Tarjeta" },
-                  ]}
+                  options={[...PAYMENT_METHOD_OPTIONS]}
                 />
               </Field>
               <Field label="Importe">

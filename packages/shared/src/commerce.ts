@@ -28,7 +28,8 @@ export const QUOTE_STATUSES = [
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 
 export const ORDER_STATUS_OPEN = "OPEN";
-export const ORDER_STATUSES = [ORDER_STATUS_OPEN] as const;
+export const ORDER_STATUS_COMPLETED = "COMPLETED";
+export const ORDER_STATUSES = [ORDER_STATUS_OPEN, ORDER_STATUS_COMPLETED] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const PROSPECTING_FACEBOOK = "FACEBOOK";
