@@ -34,6 +34,7 @@ export const FIBER_ROLL_THRESHOLD = 2;
 export const ROLL_SOON_THRESHOLD = 1;
 export const CALENDAR_SOON_DAYS_WEEKLY = 3;
 export const CALENDAR_SOON_DAYS_LONGER = 7;
+export const MAINTENANCE_SOON_DAYS_MAX = 365;
 
 type CalendarCadence = { mode: "calendar"; intervalDays: number; soonDays: number };
 type RollCadence = { mode: "rolls"; normalRolls: number; fiberRolls: number; soonRolls: number };
@@ -167,6 +168,8 @@ export type MaintenanceScheduleInput = {
   anchorAt: Date;
   today: Date;
   usage: RollUsage;
+  /** Overrides the warning window of calendar tasks. Roll-based tasks ignore it. */
+  soonDays?: number | null;
 };
 
 export type MaintenanceScheduleView = {
@@ -232,7 +235,14 @@ export function evaluateMaintenanceSchedule(input: MaintenanceScheduleInput): Ma
     const remainingDays = daysBetween(today, dueAt);
     let status: MaintenanceStatus = MAINTENANCE_STATUS_SCHEDULED;
     if (remainingDays < 0) status = MAINTENANCE_STATUS_OVERDUE;
-    else if (remainingDays <= definition.cadence.soonDays) status = MAINTENANCE_STATUS_SOON;
+    else {
+      // A window as long as the interval would keep a task flagged even right after completing it.
+      const soonDays =
+        input.soonDays == null
+          ? definition.cadence.soonDays
+          : Math.min(input.soonDays, definition.cadence.intervalDays - 1);
+      if (remainingDays <= soonDays) status = MAINTENANCE_STATUS_SOON;
+    }
     return {
       id: input.id,
       printerId: input.printerId,

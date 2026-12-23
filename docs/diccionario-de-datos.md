@@ -170,6 +170,7 @@ Los tokens de recuperación usan el prefijo `reset-password:` y vencen a los 30 
 | name | VARCHAR(100) | NOT NULL |
 | description | TEXT | NULL |
 | is_active | BOOLEAN | DEFAULT TRUE |
+| low_stock_minimum | INTEGER | NULL, >= 0. Mínimo de stock libre para la alerta; NULL usa el general |
 | created_at | TIMESTAMPTZ | NOT NULL |
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
@@ -651,6 +652,18 @@ Agenda operativa de mantenimiento preventivo por impresora. Las instrucciones y 
 | updated_at | TIMESTAMPTZ | NOT NULL |
 
 `kind`: `Y_RAIL`, `Z_LEADSCREW`, `NOZZLE`, `EXTRUDER_GEAR`, `FANS`, `BELT` o `BUILD_PLATE`. El consumo de rollos se calcula con `material_consumptions` de trabajos asignados a la impresora posteriores al ancla (`last_completed_at` o, si falta, `printers.created_at`). 1 rollo = 1000 g.
+
+### Tabla: alert_settings
+
+Fila única (`id = 1`) con los umbrales de las alertas del panel. Un valor NULL conserva el comportamiento por defecto.
+
+| Campo | Tipo | Restricciones |
+|---|---|---|
+| id | INTEGER | PK, siempre 1 |
+| finished_minimum | INTEGER | NULL, >= 0. Por defecto 2 unidades libres |
+| material_minimum_grams | INTEGER | NULL, >= 0. Por defecto 500 g |
+| maintenance_soon_days | INTEGER | NULL, >= 0. Por defecto 3 días en tareas semanales y 7 en las demás. Se limita al intervalo de cada tarea menos un día. No afecta a las tareas por rollos |
+| updated_at | TIMESTAMPTZ | NOT NULL |
 
 ---
 

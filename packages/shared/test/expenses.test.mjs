@@ -46,7 +46,7 @@ test("dashboard presets are 7, 30, 90 and 180 days, defaulting to 7", () => {
   assert.throws(() => parseDashboardRangeDays("30.5"), DashboardRangeError);
 });
 
-test("low stock thresholds are fixed at under 500 g and under 2 free units", () => {
+test("low stock thresholds default to under 500 g and under 2 free units", () => {
   assert.equal(LOW_MATERIAL_REMAINING_GRAMS, "500");
   assert.equal(LOW_FINISHED_FREE_QUANTITY, "2");
   assert.equal(DASHBOARD_SERIES_DAYS, 30);
@@ -59,6 +59,15 @@ test("low stock thresholds are fixed at under 500 g and under 2 free units", () 
   assert.equal(isBelowFinishedThreshold("1.0000"), true);
   assert.equal(isBelowFinishedThreshold("2"), false);
   assert.equal(isBelowFinishedThreshold("2.0000"), false);
+});
+
+test("a configured minimum replaces the default threshold", () => {
+  assert.equal(isBelowMaterialThreshold("600", 1000), true);
+  assert.equal(isBelowMaterialThreshold("1000", 1000), false);
+  assert.equal(isBelowMaterialThreshold("100", 0), false);
+  assert.equal(isBelowFinishedThreshold("4", 5), true);
+  assert.equal(isBelowFinishedThreshold("5", 5), false);
+  assert.equal(isBelowFinishedThreshold("1", 0), false);
 });
 
 test("a business day sums coil purchases and operating expenses, then subtracts them from sales", () => {

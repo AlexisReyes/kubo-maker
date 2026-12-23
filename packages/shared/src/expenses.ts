@@ -23,6 +23,7 @@ export type OperatingExpenseCategory = (typeof OPERATING_EXPENSE_CATEGORIES)[num
 
 export const LOW_MATERIAL_REMAINING_GRAMS = "500";
 export const LOW_FINISHED_FREE_QUANTITY = "2";
+export const ALERT_MINIMUM_MAX = 1_000_000;
 export const DASHBOARD_SERIES_DAYS = 30;
 export const DASHBOARD_LIST_LIMIT = 10;
 export const DASHBOARD_RANGE_DAYS = [7, 30, 90, 180] as const;
@@ -63,12 +64,18 @@ export function parseOperatingExpenseCategory(value: unknown): OperatingExpenseC
   return value as OperatingExpenseCategory;
 }
 
-export function isBelowMaterialThreshold(remainingGrams: string): boolean {
-  return compareDecimal(parseDecimal(remainingGrams), parseDecimal(LOW_MATERIAL_REMAINING_GRAMS)) < 0;
+export function isBelowMaterialThreshold(
+  remainingGrams: string,
+  minimum: number | string = LOW_MATERIAL_REMAINING_GRAMS,
+): boolean {
+  return compareDecimal(parseDecimal(remainingGrams), parseDecimal(String(minimum))) < 0;
 }
 
-export function isBelowFinishedThreshold(freeQuantity: string): boolean {
-  return compareDecimal(parseDecimal(freeQuantity), parseDecimal(LOW_FINISHED_FREE_QUANTITY)) < 0;
+export function isBelowFinishedThreshold(
+  freeQuantity: string,
+  minimum: number | string = LOW_FINISHED_FREE_QUANTITY,
+): boolean {
+  return compareDecimal(parseDecimal(freeQuantity), parseDecimal(String(minimum))) < 0;
 }
 
 export type DashboardMoneyPoint = {

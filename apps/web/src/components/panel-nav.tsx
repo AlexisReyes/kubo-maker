@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BellIcon,
   CalculatorIcon,
   ClipboardListIcon,
   FactoryIcon,
@@ -47,6 +48,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   deliveries: TruckIcon,
   users: UsersIcon,
   audit: ScrollTextIcon,
+  alerts: BellIcon,
 };
 
 type PanelNavProps = {

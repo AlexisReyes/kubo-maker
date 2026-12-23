@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AlertSettingsModule } from "./alerts/alert-settings.module";
 import { AuditHttpModule } from "./audit/audit-http.module";
 import { AuditModule } from "./audit/audit.module";
 import { AuthModule } from "./auth/auth.module";
@@ -39,6 +40,7 @@ import { UsersModule } from "./users/users.module";
     ProductionModule,
     MaintenanceModule,
     FulfillmentModule,
+    AlertSettingsModule,
   ],
   controllers: [HealthController],
 })

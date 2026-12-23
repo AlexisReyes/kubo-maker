@@ -44,6 +44,7 @@ export type DashboardPayload = {
   } | null;
   lowMaterials: {
     total: number;
+    minimumGrams: number;
     items: Array<{ id: string; name: string; remainingGrams: string }>;
   } | null;
   lowFinished: {
@@ -199,7 +200,7 @@ export function PanelDashboard({
         ) : null}
 
         {dashboard.lowMaterials ? (
-          <ListCard title="Materiales bajos" empty="No hay materiales por debajo de 500 g.">
+          <ListCard title="Materiales bajos" empty={`No hay materiales por debajo de ${dashboard.lowMaterials.minimumGrams} g.`}>
             {dashboard.lowMaterials.items.length === 0 ? null : (
               <Table>
                 <TableHeader>
@@ -226,7 +227,7 @@ export function PanelDashboard({
         ) : null}
 
         {dashboard.lowFinished ? (
-          <ListCard title="Stock bajo" empty="No hay existencia libre por debajo de 2.">
+          <ListCard title="Stock bajo" empty="No hay existencia libre por debajo del mínimo configurado.">
             {dashboard.lowFinished.items.length === 0 ? null : (
               <Table>
                 <TableHeader>

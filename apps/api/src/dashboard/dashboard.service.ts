@@ -14,6 +14,8 @@ import {
   hasPermission,
   isBelowFinishedThreshold,
   isBelowMaterialThreshold,
+  LOW_FINISHED_FREE_QUANTITY,
+  LOW_MATERIAL_REMAINING_GRAMS,
   PERMISSION_FINISHED_INVENTORY_READ,
   PERMISSION_INVENTORY_READ,
   PERMISSION_ORDERS_READ,
@@ -158,13 +160,17 @@ export class DashboardService {
   }
 
   private async lowMaterials() {
-    const materials = await this.prisma.client.material.findMany({
-      where: { lots: { some: {} } },
-      include: { lots: true },
-    });
+    const [materials, settings] = await Promise.all([
+      this.prisma.client.material.findMany({
+        where: { lots: { some: {} } },
+        include: { lots: true },
+      }),
+      this.prisma.client.alertSettings.findUnique({ where: { id: 1 } }),
+    ]);
+    const minimumGrams = settings?.materialMinimumGrams ?? Number(LOW_MATERIAL_REMAINING_GRAMS);
     const low = materials.flatMap((material) => {
       const remainingGrams = presentStock(material.lots).remainingGrams;
-      if (!isBelowMaterialThreshold(remainingGrams)) return [];
+      if (!isBelowMaterialThreshold(remainingGrams, minimumGrams)) return [];
       return [{ id: material.id, name: material.name, remainingGrams }];
     });
     low.sort((left, right) => {
@@ -172,13 +178,23 @@ export class DashboardService {
       if (grams !== 0) return grams;
       return left.name.localeCompare(right.name, "es");
     });
-    return page(low);
+    return { ...page(low), minimumGrams };
   }
 
   private async lowFinished() {
-    const { positions } = await this.finished.list();
+    const [{ positions }, settings, overrides] = await Promise.all([
+      this.finished.list(),
+      this.prisma.client.alertSettings.findUnique({ where: { id: 1 } }),
+      this.prisma.client.product.findMany({
+        where: { category: { lowStockMinimum: { not: null } } },
+        select: { id: true, category: { select: { lowStockMinimum: true } } },
+      }),
+    ]);
+    const generalMinimum = settings?.finishedMinimum ?? Number(LOW_FINISHED_FREE_QUANTITY);
+    const minimumByProduct = new Map(overrides.map((product) => [product.id, product.category.lowStockMinimum]));
     const low = positions.flatMap((position) => {
-      if (position.scope !== "free" || !isBelowFinishedThreshold(position.onHand)) return [];
+      const minimum = minimumByProduct.get(position.productId ?? "") ?? generalMinimum;
+      if (position.scope !== "free" || !isBelowFinishedThreshold(position.onHand, minimum)) return [];
       return [
         {
           productId: position.productId,

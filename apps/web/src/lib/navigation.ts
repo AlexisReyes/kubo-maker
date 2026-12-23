@@ -5,6 +5,8 @@ export type NavItem = {
   label: string;
   href: string;
   permission?: string;
+  /** Shown when the user holds at least one of these. */
+  anyPermission?: string[];
   match?: NavMatch;
 };
 
@@ -81,6 +83,12 @@ export const PANEL_NAV: NavGroup[] = [
     id: "admin",
     label: "Administración",
     items: [
+      {
+        id: "alerts",
+        label: "Alertas",
+        href: "/panel/alerts",
+        anyPermission: ["finished_inventory.manage", "inventory.manage", "production.manage"],
+      },
       { id: "users", label: "Usuarios", href: "/panel/users", permission: "users.manage" },
       { id: "audit", label: "Auditoría", href: "/panel/audit", permission: "audit.read" },
     ],
@@ -90,7 +98,11 @@ export const PANEL_NAV: NavGroup[] = [
 export function filterNavByPermissions(permissions: string[]): NavGroup[] {
   return PANEL_NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.permission || permissions.includes(item.permission)),
+    items: group.items.filter(
+      (item) =>
+        (!item.permission || permissions.includes(item.permission)) &&
+        (!item.anyPermission || item.anyPermission.some((permission) => permissions.includes(permission))),
+    ),
   })).filter((group) => group.items.length > 0);
 }
 

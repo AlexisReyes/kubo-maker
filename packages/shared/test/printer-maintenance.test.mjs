@@ -138,6 +138,36 @@ test("roll tasks expire at five normal rolls or two fiber rolls", () => {
   assert.ok(waiting.sortKey > Number.MAX_SAFE_INTEGER / 2);
 });
 
+test("configured warning days replace the calendar window only", () => {
+  const usage = { normalGrams: 0, fiberGrams: 0, normalRolls: 0, fiberRolls: 0 };
+  const evaluate = (kind, soonDays, today, rollUsage = usage) =>
+    evaluateMaintenanceSchedule({
+      id: "schedule-1",
+      printerId: "printer-1",
+      printerName: "Taller 1",
+      kind,
+      anchorAt: new Date("2026-01-01T00:00:00.000Z"),
+      today: new Date(`${today}T00:00:00.000Z`),
+      usage: rollUsage,
+      soonDays,
+    }).status;
+
+  // Y rail is due 2026-01-31; fans (weekly) on 2026-01-08.
+  assert.equal(evaluate(MAINTENANCE_Y_RAIL, undefined, "2026-01-21"), MAINTENANCE_STATUS_SCHEDULED);
+  assert.equal(evaluate(MAINTENANCE_Y_RAIL, null, "2026-01-21"), MAINTENANCE_STATUS_SCHEDULED);
+  assert.equal(evaluate(MAINTENANCE_Y_RAIL, 10, "2026-01-21"), MAINTENANCE_STATUS_SOON);
+  assert.equal(evaluate(MAINTENANCE_FANS, undefined, "2026-01-05"), MAINTENANCE_STATUS_SOON);
+  assert.equal(evaluate(MAINTENANCE_FANS, 1, "2026-01-05"), MAINTENANCE_STATUS_SCHEDULED);
+  assert.equal(evaluate(MAINTENANCE_FANS, 0, "2026-01-08"), MAINTENANCE_STATUS_SOON);
+  assert.equal(evaluate(MAINTENANCE_FANS, 0, "2026-01-09"), MAINTENANCE_STATUS_OVERDUE);
+  const fewRolls = { normalGrams: 1000, fiberGrams: 0, normalRolls: 1, fiberRolls: 0 };
+  assert.equal(evaluate(MAINTENANCE_NOZZLE, 365, "2026-01-05", fewRolls), MAINTENANCE_STATUS_SCHEDULED);
+  // A window as long as the interval must not flag a task that was just done.
+  assert.equal(evaluate(MAINTENANCE_FANS, 10, "2026-01-01"), MAINTENANCE_STATUS_SCHEDULED);
+  assert.equal(evaluate(MAINTENANCE_FANS, 10, "2026-01-02"), MAINTENANCE_STATUS_SOON);
+  assert.equal(evaluate(MAINTENANCE_Y_RAIL, 365, "2026-01-01"), MAINTENANCE_STATUS_SCHEDULED);
+});
+
 test("sorts by soonest due and counts reminders", () => {
   const items = sortMaintenanceSchedules([
     evaluateMaintenanceSchedule({

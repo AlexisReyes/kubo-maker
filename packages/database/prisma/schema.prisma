@@ -140,6 +140,7 @@ model Category {
   isActive    Boolean   @default(true) @map("is_active")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lowStockMinimum Int?             @map("low_stock_minimum")
   products        Product[]
   marginOverrides MarginOverride[]
 
@@ -735,4 +736,14 @@ model OperatingExpense {
   @@index([spentAt])
   @@index([userId])
   @@map("operating_expenses")
+}
+
+model AlertSettings {
+  id                   Int      @id @default(1)
+  finishedMinimum      Int?     @map("finished_minimum")
+  materialMinimumGrams Int?     @map("material_minimum_grams")
+  maintenanceSoonDays  Int?     @map("maintenance_soon_days")
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("alert_settings")
 }

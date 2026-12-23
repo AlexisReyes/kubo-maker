@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import {
   MAINTENANCE_KINDS,
   MAINTENANCE_STATUSES,
@@ -69,6 +70,7 @@ export class MaintenanceService {
       samplesByPrinter.set(printerId, current);
     }
 
+    const soonDays = await this.warningDays(this.prisma.client);
     const today = new Date();
     const schedules: MaintenanceScheduleView[] = [];
     for (const printer of printers) {
@@ -86,6 +88,7 @@ export class MaintenanceService {
             anchorAt,
             today,
             usage,
+            soonDays,
           }),
         );
       }
@@ -152,8 +155,14 @@ export class MaintenanceService {
         anchorAt: completedAt,
         today: completedAt,
         usage,
+        soonDays: await this.warningDays(tx),
       });
     });
+  }
+
+  private async warningDays(client: Pick<Prisma.TransactionClient, "alertSettings">): Promise<number | null> {
+    const settings = await client.alertSettings.findUnique({ where: { id: 1 } });
+    return settings?.maintenanceSoonDays ?? null;
   }
 
   private async ensureSchedules(): Promise<void> {
